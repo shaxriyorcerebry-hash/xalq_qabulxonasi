@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+
+/// Brend ranglari — rasmiy, minimalistik: to'q ko'k + oq.
+class AppColors {
+  AppColors._();
+
+  static const Color navy = Color(0xFF0E3A6B); // asosiy to'q ko'k
+  static const Color navyDeep = Color(0xFF0A2A50); // eng to'q
+  static const Color blue = Color(0xFF1E5FBF); // yorqin urg'u
+  static const Color sky = Color(0xFF4C8DE0); // dark rejim uchun ochroq ko'k
+
+  static const Color success = Color(0xFF1E9E6A);
+  static const Color warning = Color(0xFFE0A81E);
+  static const Color danger = Color(0xFFD24B4B);
+
+  // Light
+  static const Color lightBg = Color(0xFFF3F6FB);
+  static const Color lightSurface = Colors.white;
+  static const Color lightBorder = Color(0xFFE3E8F0);
+
+  // Dark
+  static const Color darkBg = Color(0xFF0B1017);
+  static const Color darkSurface = Color(0xFF141C28);
+  static const Color darkElevated = Color(0xFF1B2634);
+  static const Color darkBorder = Color(0xFF25313F);
+}
+
+class AppTheme {
+  AppTheme._();
+
+  static ThemeData light() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.navy,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: AppColors.navy,
+      secondary: AppColors.blue,
+      surface: AppColors.lightSurface,
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: const Color(0xFFF7F9FC),
+      onSurface: const Color(0xFF17202B),
+      outlineVariant: AppColors.lightBorder,
+    );
+    return _base(scheme, AppColors.lightBg, AppColors.lightBorder);
+  }
+
+  static ThemeData dark() {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.navy,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: AppColors.sky,
+      secondary: const Color(0xFF6FA6E8),
+      surface: AppColors.darkSurface,
+      surfaceContainerLowest: AppColors.darkBg,
+      surfaceContainerLow: AppColors.darkElevated,
+      onSurface: const Color(0xFFE7EDF4),
+      outlineVariant: AppColors.darkBorder,
+    );
+    return _base(scheme, AppColors.darkBg, AppColors.darkBorder);
+  }
+
+  static ThemeData _base(ColorScheme scheme, Color bg, Color border) {
+    final isDark = scheme.brightness == Brightness.dark;
+    return ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: bg,
+      fontFamily: 'Roboto',
+      splashFactory: InkSparkle.splashFactory,
+      appBarTheme: AppBarTheme(
+        backgroundColor: bg,
+        foregroundColor: scheme.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: scheme.onSurface,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: border),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: isDark ? AppColors.darkElevated : const Color(0xFFF1F4F9),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: scheme.primary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size.fromHeight(54),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: scheme.primary,
+          minimumSize: const Size.fromHeight(54),
+          side: BorderSide(color: border),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surface,
+        elevation: 0,
+        height: 68,
+        indicatorColor: scheme.primary.withValues(alpha: isDark ? 0.28 : 0.12),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.55),
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.6),
+          );
+        }),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.primary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+}
