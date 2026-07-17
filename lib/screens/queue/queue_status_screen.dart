@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
-import '../../core/l10n.dart';
+import '../../core/config.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/common.dart';
+import '../../widgets/status_meta.dart';
 
 class QueueStatusScreen extends StatefulWidget {
   const QueueStatusScreen({super.key});
@@ -17,15 +19,16 @@ class QueueStatusScreen extends StatefulWidget {
 }
 
 class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTickerProviderStateMixin {
+  final _api = QueueApi();
   Timer? _timer;
   late final AnimationController _pulse;
+  bool _offline = false;
 
   @override
   void initState() {
     super.initState();
     _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
-    // Jonli demo — har 4 soniyada holatni oldinga suradi.
-    _timer = Timer.periodic(const Duration(seconds: 4), (_) => _advance());
+    _timer = Timer.periodic(ApiConfig.queuePollInterval, (_) => _refresh());
   }
 
   @override
@@ -35,24 +38,43 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     super.dispose();
   }
 
-  void _advance() {
+  Future<void> _refresh() async {
     final app = context.read<AppState>();
     final ticket = app.myTicket;
     if (ticket == null) return;
-    if (ticket.peopleAhead > 0) {
-      app.setTicket(ticket.copyWith(peopleAhead: ticket.peopleAhead - 1, status: TicketStatus.waiting));
+    final isDemo = ticket.qrToken == null || ticket.qrToken!.startsWith('demo-');
+    if (!isDemo) {
+      try {
+        final updated = await _api.getTicketStatus(ticket);
+        if (!mounted) return;
+        setState(() => _offline = false);
+        app.setTicket(updated);
+        return;
+      } catch (_) {
+        if (mounted) setState(() => _offline = true);
+      }
+    } else {
+      if (mounted && !_offline) setState(() => _offline = true);
+    }
+    _advanceLocally(app, ticket); // demo / tarmoq yo'q
+  }
+
+  /// Tarmoqsiz demo — holatni oldinga suradi (ovozsiz).
+  void _advanceLocally(AppState app, Ticket ticket) {
+    if (ticket.position > 0) {
+      app.setTicket(ticket.copyWith(position: ticket.position - 1, status: TicketStatus.issued));
     } else {
       switch (ticket.status) {
-        case TicketStatus.waiting:
-          app.setTicket(ticket.copyWith(status: TicketStatus.calling));
+        case TicketStatus.issued:
+          app.setTicket(ticket.copyWith(status: TicketStatus.called));
           break;
-        case TicketStatus.calling:
-          app.setTicket(ticket.copyWith(status: TicketStatus.serving));
+        case TicketStatus.called:
+          app.setTicket(ticket.copyWith(status: TicketStatus.inService));
           break;
-        case TicketStatus.serving:
-          app.setTicket(ticket.copyWith(status: TicketStatus.done));
+        case TicketStatus.inService:
+          app.setTicket(ticket.copyWith(status: TicketStatus.completed));
           break;
-        case TicketStatus.done:
+        default:
           break;
       }
     }
@@ -73,12 +95,31 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
             _LiveBadge(label: t.liveNow),
           ],
         ),
+        if (_offline && ticket != null) ...[
+          const SizedBox(height: 12),
+          _amberBanner(t.offlineDemo),
+        ],
         const SizedBox(height: 20),
         if (ticket == null) _emptyState(context, app) else _TicketCard(ticket: ticket, pulse: _pulse),
         const SizedBox(height: 24),
         SectionLabel(t.remainingQueues, icon: Icons.list_alt_outlined),
-        _OtherQueues(),
+        const _OtherQueues(),
       ],
+    );
+  }
+
+  Widget _amberBanner(String text) {
+    const amber = Color(0xFFE0A81E);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(color: amber.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, size: 16, color: amber),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 12, color: amber, fontWeight: FontWeight.w600))),
+        ],
+      ),
     );
   }
 
@@ -87,46 +128,17 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: scheme.outlineVariant)),
       child: Column(
         children: [
           Icon(Icons.confirmation_number_outlined, size: 54, color: scheme.onSurface.withValues(alpha: 0.25)),
           const SizedBox(height: 16),
           Text(t.noActiveTicket, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Text(
-            t.noActiveTicketHint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6), height: 1.35),
-          ),
+          Text(t.noActiveTicketHint, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6), height: 1.35)),
         ],
       ),
     );
-  }
-}
-
-/// Statusга oid rang/matn/ikonka.
-class _StatusMeta {
-  final Color color;
-  final String label;
-  final IconData icon;
-  const _StatusMeta(this.color, this.label, this.icon);
-
-  static _StatusMeta of(TicketStatus s, Tr t) {
-    switch (s) {
-      case TicketStatus.waiting:
-        return _StatusMeta(const Color(0xFF1E5FBF), t.statusWaiting, Icons.hourglass_bottom);
-      case TicketStatus.calling:
-        return _StatusMeta(const Color(0xFF1E9E6A), t.statusCalling, Icons.campaign);
-      case TicketStatus.serving:
-        return _StatusMeta(const Color(0xFFE0A81E), t.statusServing, Icons.meeting_room);
-      case TicketStatus.done:
-        return _StatusMeta(const Color(0xFF7A8798), t.statusDone, Icons.check_circle);
-    }
   }
 }
 
@@ -139,10 +151,10 @@ class _TicketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = app.t;
-    final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
-    final meta = _StatusMeta.of(ticket.status, t);
-    final calling = ticket.status == TicketStatus.calling;
+    final meta = StatusMeta.ticket(ticket.status, t);
+    final calling = ticket.status == TicketStatus.called;
+    final active = ticket.status == TicketStatus.issued;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
@@ -151,9 +163,7 @@ class _TicketCard extends StatelessWidget {
         color: scheme.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: calling ? meta.color : scheme.outlineVariant, width: calling ? 2 : 1),
-        boxShadow: calling
-            ? [BoxShadow(color: meta.color.withValues(alpha: 0.25), blurRadius: 24, spreadRadius: 2)]
-            : null,
+        boxShadow: calling ? [BoxShadow(color: meta.color.withValues(alpha: 0.25), blurRadius: 24, spreadRadius: 2)] : null,
       ),
       child: Column(
         children: [
@@ -161,19 +171,12 @@ class _TicketCard extends StatelessWidget {
           const SizedBox(height: 8),
           ScaleTransition(
             scale: Tween(begin: 1.0, end: calling ? 1.06 : 1.02).animate(CurvedAnimation(parent: pulse, curve: Curves.easeInOut)),
-            child: Text(
-              ticket.number,
-              style: TextStyle(fontSize: 54, fontWeight: FontWeight.w900, letterSpacing: 2, color: scheme.primary),
-            ),
+            child: Text(ticket.number, style: TextStyle(fontSize: 54, fontWeight: FontWeight.w900, letterSpacing: 2, color: scheme.primary)),
           ),
           const SizedBox(height: 12),
-          // ── Status chip ──
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: BoxDecoration(
-              color: meta.color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(30),
-            ),
+            decoration: BoxDecoration(color: meta.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(30)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -185,16 +188,12 @@ class _TicketCard extends StatelessWidget {
           ),
           if (calling) ...[
             const SizedBox(height: 14),
-            Text(
-              '${ticket.room}-${t.goToRoom}',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: meta.color),
-            ),
+            Text('${ticket.room}-${t.goToRoom}', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: meta.color)),
           ],
           const SizedBox(height: 20),
-          // ── Info grid ──
           Row(
             children: [
-              _cell(context, Icons.person_outline, t.responsible, ticket.responsible[lang]!),
+              _cell(context, Icons.apartment_outlined, t.direction, ticket.directionName),
               const SizedBox(width: 12),
               _cell(context, Icons.meeting_room_outlined, t.room, ticket.room),
             ],
@@ -202,12 +201,12 @@ class _TicketCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              _cell(context, Icons.people_outline, t.peopleAhead, ticket.status == TicketStatus.done ? '—' : '${ticket.peopleAhead} ${t.people}'),
+              _cell(context, Icons.people_outline, t.peopleAhead, ticket.status == TicketStatus.completed ? '—' : '${ticket.position} ${t.people}'),
               const SizedBox(width: 12),
-              _cell(context, Icons.schedule, t.estimatedTime, '~ ${ticket.estimatedTime}'),
+              _cell(context, Icons.schedule, t.estimatedTime, ticket.estimatedWaitMinutes != null ? '~ ${ticket.estimatedWaitMinutes} ${t.waitMinutes}' : '—'),
             ],
           ),
-          if (ticket.status == TicketStatus.waiting) ...[
+          if (active) ...[
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -228,10 +227,7 @@ class _TicketCard extends StatelessWidget {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(14),
-        ),
+        decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -239,9 +235,7 @@ class _TicketCard extends StatelessWidget {
               children: [
                 Icon(icon, size: 15, color: scheme.onSurface.withValues(alpha: 0.5)),
                 const SizedBox(width: 6),
-                Expanded(
-                  child: Text(label, style: TextStyle(fontSize: 11.5, color: scheme.onSurface.withValues(alpha: 0.6)), overflow: TextOverflow.ellipsis),
-                ),
+                Expanded(child: Text(label, style: TextStyle(fontSize: 11.5, color: scheme.onSurface.withValues(alpha: 0.6)), overflow: TextOverflow.ellipsis)),
               ],
             ),
             const SizedBox(height: 6),
@@ -254,6 +248,8 @@ class _TicketCard extends StatelessWidget {
 }
 
 class _OtherQueues extends StatelessWidget {
+  const _OtherQueues();
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -262,27 +258,21 @@ class _OtherQueues extends StatelessWidget {
 
     return Column(
       children: AppData.otherQueues.map((q) {
-        final meta = _StatusMeta.of(q.status, t);
-        final dim = q.status == TicketStatus.done;
+        final meta = StatusMeta.ticket(q.status, t);
+        final dim = q.status == TicketStatus.completed;
         return Opacity(
           opacity: dim ? 0.5 : 1,
           child: Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
+            decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: scheme.outlineVariant)),
             child: Row(
               children: [
                 Text(q.number, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(width: 12),
                 Container(width: 8, height: 8, decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle)),
                 const SizedBox(width: 6),
-                Expanded(
-                  child: Text(meta.label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.65))),
-                ),
+                Expanded(child: Text(meta.label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.65)))),
                 Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.45)),
                 const SizedBox(width: 4),
                 Text(q.room, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
@@ -315,17 +305,11 @@ class _LiveBadgeState extends State<_LiveBadge> with SingleTickerProviderStateMi
     const color = Color(0xFF1E9E6A);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FadeTransition(
-            opacity: _c,
-            child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: color, shape: BoxShape.circle)),
-          ),
+          FadeTransition(opacity: _c, child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: color, shape: BoxShape.circle))),
           const SizedBox(width: 6),
           Text(widget.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color)),
         ],

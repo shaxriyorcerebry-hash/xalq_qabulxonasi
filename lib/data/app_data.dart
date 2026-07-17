@@ -256,50 +256,130 @@ class AppData {
     Lang.en: ['How do I register?', 'What documents are needed?', 'Working hours?', 'Are services free?'],
   };
 
-  // ── Navbat yo'nalishlari ──────────────────────────────────────────
+  // ── Navbat yo'nalishlari (GET /kiosk/directions uchun demo fallback) ─
   static const List<Direction> directions = [
-    Direction(
-      code: 'A',
-      icon: Icons.assignment_outlined,
-      name: {Lang.uz: 'Murojaatlarni qabul', Lang.ru: 'Приём обращений', Lang.en: 'Appeals reception'},
-      responsible: {Lang.uz: 'A. Karimov', Lang.ru: 'А. Каримов', Lang.en: 'A. Karimov'},
-      room: '101',
-      waitingCount: 3,
-    ),
-    Direction(
-      code: 'B',
-      icon: Icons.gavel_outlined,
-      name: {Lang.uz: 'Yuridik masalalar', Lang.ru: 'Юридические вопросы', Lang.en: 'Legal affairs'},
-      responsible: {Lang.uz: 'D. Rahimova', Lang.ru: 'Д. Рахимова', Lang.en: 'D. Rahimova'},
-      room: '102',
-      waitingCount: 5,
-    ),
-    Direction(
-      code: 'C',
-      icon: Icons.volunteer_activism_outlined,
-      name: {Lang.uz: 'Ijtimoiy himoya', Lang.ru: 'Социальная защита', Lang.en: 'Social protection'},
-      responsible: {Lang.uz: 'S. Yusupov', Lang.ru: 'С. Юсупов', Lang.en: 'S. Yusupov'},
-      room: '103',
-      waitingCount: 2,
-    ),
-    Direction(
-      code: 'D',
-      icon: Icons.home_work_outlined,
-      name: {Lang.uz: 'Uy-joy kommunal', Lang.ru: 'ЖКХ', Lang.en: 'Housing & utilities'},
-      responsible: {Lang.uz: 'N. Tosheva', Lang.ru: 'Н. Тошева', Lang.en: 'N. Tosheva'},
-      room: '104',
-      waitingCount: 7,
-    ),
+    Direction(id: 1, nameUz: 'Murojaatlarni qabul', nameRu: 'Приём обращений', department: 'Kotibiyat', room: '101', sortOrder: 1),
+    Direction(id: 2, nameUz: 'Yuridik masalalar', nameRu: 'Юридические вопросы', department: 'Yuridik', room: '102', sortOrder: 2),
+    Direction(id: 3, nameUz: 'Ijtimoiy himoya', nameRu: 'Социальная защита', department: 'Ijtimoiy', room: '103', sortOrder: 3),
+    Direction(id: 4, nameUz: 'Uy-joy kommunal', nameRu: 'ЖКХ', department: 'Kommunal', room: '104', sortOrder: 4),
   ];
+
+  /// Yo'nalish ikonkasi (indeks bo'yicha — API ikonka bermaydi).
+  static const List<IconData> directionIcons = [
+    Icons.assignment_outlined,
+    Icons.gavel_outlined,
+    Icons.volunteer_activism_outlined,
+    Icons.home_work_outlined,
+    Icons.badge_outlined,
+    Icons.apartment_outlined,
+  ];
+
+  static IconData directionIcon(int index) => directionIcons[index % directionIcons.length];
 
   // ── Navbat holati tablosidagi boshqa navbatlar (demo) ─────────────
   static const List<QueueEntry> otherQueues = [
-    QueueEntry(number: 'A-046', peopleAhead: 3, room: '101', status: TicketStatus.waiting),
-    QueueEntry(number: 'B-023', peopleAhead: 5, room: '102', status: TicketStatus.waiting),
-    QueueEntry(number: 'C-012', peopleAhead: 1, room: '103', status: TicketStatus.serving),
-    QueueEntry(number: 'D-034', peopleAhead: 7, room: '104', status: TicketStatus.waiting),
-    QueueEntry(number: 'A-044', peopleAhead: 0, room: '101', status: TicketStatus.done),
+    QueueEntry(number: 'A-046', position: 3, room: '101', status: TicketStatus.issued),
+    QueueEntry(number: 'B-023', position: 5, room: '102', status: TicketStatus.issued),
+    QueueEntry(number: 'C-012', position: 1, room: '103', status: TicketStatus.inService),
+    QueueEntry(number: 'D-034', position: 7, room: '104', status: TicketStatus.issued),
+    QueueEntry(number: 'A-044', position: 0, room: '101', status: TicketStatus.completed),
   ];
+
+  /// Demo talon — tarmoq bo'lmasa "Navbat olish" shu bilan ishlaydi.
+  static Ticket demoTicket(Direction dir, Lang lang) {
+    final n = (dir.id * 7 + 38).toString().padLeft(3, '0');
+    final prefix = String.fromCharCode(64 + dir.id); // 1→A, 2→B...
+    return Ticket(
+      number: '$prefix-$n',
+      qrToken: 'demo-${dir.id}',
+      qrUrl: 'https://qabulxona.gennis.uz/t/demo-${dir.id}',
+      directionName: dir.name(lang),
+      room: dir.room,
+      position: 2 + dir.id,
+      estimatedWaitMinutes: (2 + dir.id) * 4,
+      status: TicketStatus.issued,
+    );
+  }
+
+  // ── Murojaatlar (ADR-011 — hali API yo'q, mock) ───────────────────
+  static List<Murojaat> demoMurojaatlar() {
+    final now = DateTime.now();
+    return [
+      Murojaat(
+        id: 'M-1042',
+        title: const {
+          Lang.uz: 'Uy-joy subsidiyasi masalasi',
+          Lang.ru: 'Вопрос жилищной субсидии',
+          Lang.en: 'Housing subsidy question',
+        },
+        body: const {
+          Lang.uz: 'Subsidiya rasmiylashtirish uchun qanday hujjatlar kerakligini so\'radim.',
+          Lang.ru: 'Спросил, какие документы нужны для оформления субсидии.',
+          Lang.en: 'Asked which documents are needed to apply for the subsidy.',
+        },
+        directionName: 'Uy-joy kommunal',
+        createdAt: now.subtract(const Duration(days: 6)),
+        status: MurojaatStatus.bajarildiKutilmoqda,
+        isbot: const {
+          Lang.uz: 'Ma\'lumotnoma tayyorlandi va sizga SMS orqali yuborildi. 102-xonaga murojaat qiling.',
+          Lang.ru: 'Справка подготовлена и отправлена вам по SMS. Обратитесь в кабинет 102.',
+          Lang.en: 'The certificate was prepared and sent to you via SMS. Visit room 102.',
+        },
+        deadline: now.subtract(const Duration(days: 1)),
+      ),
+      Murojaat(
+        id: 'M-1039',
+        title: const {
+          Lang.uz: 'Ish haqi kechikishi',
+          Lang.ru: 'Задержка заработной платы',
+          Lang.en: 'Salary delay',
+        },
+        body: const {
+          Lang.uz: 'Ish haqi 2 oydan beri to\'lanmayapti.',
+          Lang.ru: 'Зарплата не выплачивается уже 2 месяца.',
+          Lang.en: 'Salary has not been paid for 2 months.',
+        },
+        directionName: 'Yuridik masalalar',
+        createdAt: now.subtract(const Duration(days: 3)),
+        status: MurojaatStatus.jarayonda,
+        deadline: now.add(const Duration(days: 9)),
+      ),
+      Murojaat(
+        id: 'M-1051',
+        title: const {
+          Lang.uz: 'Ariza holati haqida',
+          Lang.ru: 'О статусе заявления',
+          Lang.en: 'Application status',
+        },
+        body: const {
+          Lang.uz: 'Bergan arizam qaysi bosqichda ekanini bilmoqchiman.',
+          Lang.ru: 'Хочу узнать, на каком этапе моё заявление.',
+          Lang.en: 'I want to know the stage of my application.',
+        },
+        directionName: 'Murojaatlarni qabul',
+        createdAt: now.subtract(const Duration(hours: 20)),
+        status: MurojaatStatus.yangi,
+        deadline: now.add(const Duration(days: 14)),
+      ),
+      Murojaat(
+        id: 'M-1020',
+        title: const {
+          Lang.uz: 'Ijtimoiy nafaqa',
+          Lang.ru: 'Социальное пособие',
+          Lang.en: 'Social allowance',
+        },
+        body: const {
+          Lang.uz: 'Nafaqa tayinlash bo\'yicha murojaat.',
+          Lang.ru: 'Обращение по назначению пособия.',
+          Lang.en: 'Appeal regarding allowance assignment.',
+        },
+        directionName: 'Ijtimoiy himoya',
+        createdAt: now.subtract(const Duration(days: 20)),
+        status: MurojaatStatus.bajarildi,
+        deadline: now.subtract(const Duration(days: 10)),
+      ),
+    ];
+  }
 }
 
 /// Oddiy offline AI — savolni FAQ va xizmatlar bilan so'z-mosligi bo'yicha solishtiradi.

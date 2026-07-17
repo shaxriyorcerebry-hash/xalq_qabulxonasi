@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
@@ -14,16 +15,27 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _phone = TextEditingController();
+  final _pinfl = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
   bool _remember = true;
+  String? _error;
 
   @override
   void dispose() {
-    _phone.dispose();
+    _pinfl.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  void _submit(AppState app) {
+    final pinfl = _pinfl.text.trim();
+    // BACKEND: haqiqiy PINFL auth (ADR-010) — hozir faqat format tekshiruvi.
+    if (pinfl.isNotEmpty && pinfl.length != 14) {
+      setState(() => _error = app.t.pinflInvalid);
+      return;
+    }
+    app.login(pinfl: pinfl.isEmpty ? null : pinfl);
   }
 
   @override
@@ -45,38 +57,32 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         child: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: IntrinsicHeight(
+          child: Column(
+            children: [
+              // ── Yuqori qism: til ──
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Theme(
+                    data: Theme.of(context).copyWith(brightness: Brightness.dark),
+                    child: const _GlassLangSwitch(),
+                  ),
+                ),
+              ),
+              // ── Hero: logo + nom ──
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Column(
                       children: [
-                        // ── Yuqori qism: logo + til ──
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Theme(
-                                data: Theme.of(context).copyWith(brightness: Brightness.dark),
-                                child: const _GlassLangSwitch(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Spacer(),
                         const BrandLogo(size: 88),
                         const SizedBox(height: 20),
                         Text(
                           AppConfig.orgShort,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 6),
                         Padding(
@@ -84,16 +90,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Text(
                             t.orgFullName,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.75),
-                              fontSize: 12.5,
-                              height: 1.35,
-                            ),
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5, height: 1.35),
                           ),
                         ),
-                        const Spacer(),
-                        // ── Pastki karta: forma ──
-                        Container(
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // ── Pastki karta: forma ──
+              Container(
                           width: double.infinity,
                           padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
                           decoration: BoxDecoration(
@@ -116,14 +122,21 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                               const SizedBox(height: 24),
-                              Text(t.phoneLabel, style: _labelStyle(scheme)),
+                              Text(t.pinflLabel, style: _labelStyle(scheme)),
                               const SizedBox(height: 8),
                               TextField(
-                                controller: _phone,
-                                keyboardType: TextInputType.phone,
+                                controller: _pinfl,
+                                keyboardType: TextInputType.number,
+                                maxLength: 14,
+                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                onChanged: (_) {
+                                  if (_error != null) setState(() => _error = null);
+                                },
                                 decoration: InputDecoration(
-                                  hintText: t.phoneHint,
-                                  prefixIcon: const Icon(Icons.phone_outlined),
+                                  counterText: '',
+                                  hintText: t.pinflHint,
+                                  prefixIcon: const Icon(Icons.badge_outlined),
+                                  errorText: _error,
                                 ),
                               ),
                               const SizedBox(height: 16),
@@ -168,7 +181,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                               const SizedBox(height: 14),
                               FilledButton(
-                                onPressed: () => app.login(name: _phone.text.trim().isEmpty ? null : _phone.text.trim()),
+                                onPressed: () => _submit(app),
                                 child: Text(t.loginBtn),
                               ),
                               const SizedBox(height: 12),
@@ -194,16 +207,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   TextStyle _labelStyle(ColorScheme scheme) => TextStyle(

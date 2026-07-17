@@ -22,8 +22,9 @@ void main() {
       ),
     );
 
-    // Login sahifasida "Kirish" tugmasi bo'lishi kerak.
+    // Login sahifasida "Kirish" tugmasi va PINFL maydoni bo'lishi kerak.
     expect(find.text('Kirish'), findsOneWidget);
+    expect(find.text('PINFL (JSHSHIR)'), findsOneWidget);
 
     // Mehmon sifatida kirsak — bottom nav paydo bo'ladi.
     // (Shell'da cheksiz "live" animatsiyalar bor, shuning uchun
@@ -33,5 +34,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400)); // AnimatedSwitcher
 
     expect(find.byType(NavigationBar), findsOneWidget);
+    // 5 ta bottom tab.
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
   });
 }

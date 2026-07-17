@@ -5,8 +5,10 @@ import '../core/app_state.dart';
 import '../data/app_data.dart';
 import '../widgets/common.dart';
 import 'ai_chat_screen.dart';
-import 'info/info_home_screen.dart';
+import 'ariza/ariza_screen.dart';
+import 'home/dashboard_screen.dart';
 import 'info/info_pages.dart';
+import 'murojaat/murojaat_list_screen.dart';
 import 'queue/queue_get_screen.dart';
 import 'queue/queue_status_screen.dart';
 
@@ -20,12 +22,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  final _tabs = const [
-    InfoHomeScreen(),
-    QueueGetScreen(),
-    QueueStatusScreen(),
-    AiChatScreen(),
-  ];
+  void _goToTab(int i) => setState(() => _index = i);
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +30,14 @@ class _HomeShellState extends State<HomeShell> {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
 
-    final titles = [t.navInfo, t.navGetQueue, t.navQueueStatus, t.navAi];
+    final tabs = [
+      DashboardScreen(onGoToTab: _goToTab),
+      const QueueGetScreen(),
+      const QueueStatusScreen(),
+      const MurojaatListScreen(),
+      const AiChatScreen(),
+    ];
+    final titles = [t.navHome, t.navGetQueue, t.navQueueStatus, t.navMurojaat, t.navAi];
 
     return Scaffold(
       appBar: AppBar(
@@ -66,31 +70,16 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       drawer: const _AppDrawer(),
-      body: IndexedStack(index: _index, children: _tabs),
+      body: IndexedStack(index: _index, children: tabs),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _goToTab,
         destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: t.navInfo,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.confirmation_number_outlined),
-            selectedIcon: const Icon(Icons.confirmation_number),
-            label: t.navGetQueue,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.monitor_heart_outlined),
-            selectedIcon: const Icon(Icons.monitor_heart),
-            label: t.navQueueStatus,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.smart_toy_outlined),
-            selectedIcon: const Icon(Icons.smart_toy),
-            label: t.navAi,
-          ),
+          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: t.navHome),
+          NavigationDestination(icon: const Icon(Icons.confirmation_number_outlined), selectedIcon: const Icon(Icons.confirmation_number), label: t.navGetQueue),
+          NavigationDestination(icon: const Icon(Icons.monitor_heart_outlined), selectedIcon: const Icon(Icons.monitor_heart), label: t.navQueueStatus),
+          NavigationDestination(icon: const Icon(Icons.description_outlined), selectedIcon: const Icon(Icons.description), label: t.navMurojaat),
+          NavigationDestination(icon: const Icon(Icons.smart_toy_outlined), selectedIcon: const Icon(Icons.smart_toy), label: t.navAi),
         ],
       ),
     );
@@ -106,9 +95,9 @@ class _AppDrawer extends StatelessWidget {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
 
-    void openPage(InfoPage page) {
+    void push(Widget screen) {
       Navigator.pop(context);
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => InfoPageScreen(page: page)));
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
     }
 
     return Drawer(
@@ -117,16 +106,11 @@ class _AppDrawer extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ──
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [scheme.primary, scheme.secondary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradient: LinearGradient(colors: [scheme.primary, scheme.secondary], begin: Alignment.topLeft, end: Alignment.bottomRight),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -134,14 +118,11 @@ class _AppDrawer extends StatelessWidget {
                   const BrandLogo(size: 54),
                   const SizedBox(height: 14),
                   Text(
-                    app.userName ?? t.guestBtn,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
+                    app.userName ?? (app.pinfl != null ? 'PINFL ${app.pinfl}' : t.guestBtn),
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    AppConfig.orgShort,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5),
-                  ),
+                  Text(AppConfig.orgShort, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
                 ],
               ),
             ),
@@ -149,14 +130,15 @@ class _AppDrawer extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
-                  _tile(context, Icons.assignment_turned_in_outlined, t.drawerQabul, () => openPage(InfoPage.qabul)),
-                  _tile(context, Icons.schedule_outlined, t.drawerJadval, () => openPage(InfoPage.jadval)),
-                  _tile(context, Icons.apartment_outlined, t.drawerBolimlar, () => openPage(InfoPage.bolimlar)),
-                  _tile(context, Icons.workspaces_outline, t.drawerXizmatlar, () => openPage(InfoPage.xizmatlar)),
-                  _tile(context, Icons.help_outline, t.drawerFaq, () => openPage(InfoPage.faq)),
-                  _tile(context, Icons.place_outlined, t.drawerContact, () => openPage(InfoPage.contact)),
+                  _tile(context, Icons.edit_note, t.drawerAriza, () => push(const ArizaScreen()), highlight: true),
+                  const Divider(indent: 20, endIndent: 20, height: 16),
+                  _tile(context, Icons.assignment_turned_in_outlined, t.drawerQabul, () => push(const InfoPageScreen(page: InfoPage.qabul))),
+                  _tile(context, Icons.schedule_outlined, t.drawerJadval, () => push(const InfoPageScreen(page: InfoPage.jadval))),
+                  _tile(context, Icons.apartment_outlined, t.drawerBolimlar, () => push(const InfoPageScreen(page: InfoPage.bolimlar))),
+                  _tile(context, Icons.workspaces_outline, t.drawerXizmatlar, () => push(const InfoPageScreen(page: InfoPage.xizmatlar))),
+                  _tile(context, Icons.help_outline, t.drawerFaq, () => push(const InfoPageScreen(page: InfoPage.faq))),
+                  _tile(context, Icons.place_outlined, t.drawerContact, () => push(const InfoPageScreen(page: InfoPage.contact))),
                   const Divider(indent: 20, endIndent: 20, height: 24),
-                  // Til
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                     child: Row(
@@ -169,7 +151,6 @@ class _AppDrawer extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // Tema
                   SwitchListTile(
                     value: app.isDark,
                     onChanged: app.setDark,
@@ -181,13 +162,7 @@ class _AppDrawer extends StatelessWidget {
               ),
             ),
             const Divider(height: 1),
-            _tile(
-              context,
-              Icons.logout,
-              t.logout,
-              () => _confirmLogout(context),
-              danger: true,
-            ),
+            _tile(context, Icons.logout, t.logout, () => _confirmLogout(context), danger: true),
             const SizedBox(height: 8),
           ],
         ),
@@ -195,11 +170,12 @@ class _AppDrawer extends StatelessWidget {
     );
   }
 
-  Widget _tile(BuildContext context, IconData icon, String label, VoidCallback onTap, {bool danger = false}) {
-    final color = danger ? Theme.of(context).colorScheme.error : null;
+  Widget _tile(BuildContext context, IconData icon, String label, VoidCallback onTap, {bool danger = false, bool highlight = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = danger ? scheme.error : (highlight ? scheme.primary : null);
     return ListTile(
       leading: Icon(icon, color: color),
-      title: Text(label, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: color)),
+      title: Text(label, style: TextStyle(fontSize: 14.5, fontWeight: highlight ? FontWeight.w700 : FontWeight.w500, color: color)),
       onTap: onTap,
       dense: true,
     );

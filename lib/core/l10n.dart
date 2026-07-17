@@ -71,6 +71,9 @@ class Tr {
       ]);
   String get phoneLabel => _p(const ['Telefon raqami', 'Номер телефона', 'Phone number']);
   String get phoneHint => _p(const ['+998 90 123 45 67', '+998 90 123 45 67', '+998 90 123 45 67']);
+  String get pinflLabel => _p(const ['PINFL (JSHSHIR)', 'ПИНФЛ (ЖШШИР)', 'PINFL']);
+  String get pinflHint => _p(const ['14 xonali raqam', '14-значный номер', '14-digit number']);
+  String get pinflInvalid => _p(const ['PINFL 14 raqamdan iborat bo\'lishi kerak', 'ПИНФЛ должен содержать 14 цифр', 'PINFL must be 14 digits']);
   String get passwordLabel => _p(const ['Parol', 'Пароль', 'Password']);
   String get passwordHint => _p(const ['••••••••', '••••••••', '••••••••']);
   String get rememberMe => _p(const ['Meni eslab qol', 'Запомнить меня', 'Remember me']);
@@ -85,6 +88,8 @@ class Tr {
   String get navGetQueue => _p(const ['Navbat olish', 'Взять талон', 'Get ticket']);
   String get navQueueStatus => _p(const ['Navbat holati', 'Статус очереди', 'Queue status']);
   String get navAi => _p(const ['AI suhbat', 'AI чат', 'AI chat']);
+  String get navHome => _p(const ['Asosiy', 'Главная', 'Home']);
+  String get navMurojaat => _p(const ['Murojaatlarim', 'Обращения', 'My appeals']);
 
   // ── Drawer ──────────────────────────────────────────────────────
   String get menu => _p(const ['Menyu', 'Меню', 'Menu']);
@@ -203,6 +208,9 @@ class Tr {
   String get statusServing => _p(const ['Hozir qabulda', 'Идёт приём', 'Being served']);
   String get statusDone => _p(const ['Qabul tugadi', 'Приём завершён', 'Completed']);
   String get statusCalling => _p(const ['Sizni chaqirishmoqda!', 'Вас вызывают!', 'You are being called!']);
+  String get statusCheckedIn => _p(const ['Ro\'yxatdan o\'tdi', 'Зарегистрирован', 'Checked in']);
+  String get statusCancelled => _p(const ['Bekor qilindi', 'Отменён', 'Cancelled']);
+  String get statusSkipped => _p(const ['O\'tkazib yuborildi', 'Пропущен', 'Skipped']);
   String get remainingQueues => _p(const ['Boshqa navbatlar', 'Другие очереди', 'Other queues']);
   String get liveNow => _p(const ['Jonli', 'В эфире', 'Live']);
   String get pleaseWait => _p(const [
@@ -211,4 +219,90 @@ class Tr {
         'Please wait to be called',
       ]);
   String get goToRoom => _p(const ['xonaga marhamat', 'пройдите в кабинет', 'please go to room']);
+  String get qrHint => _p(const [
+        'Bu QR kodni zaldagi skanerga ko\'rsating',
+        'Покажите этот QR-код сканеру в зале',
+        'Show this QR code to the scanner in the hall',
+      ]);
+  String get waitMinutes => _p(const ['daqiqa', 'мин', 'min']);
+  String get offlineDemo => _p(const [
+        'Demo rejimi (server bilan aloqa yo\'q)',
+        'Демо-режим (нет связи с сервером)',
+        'Demo mode (no server connection)',
+      ]);
+
+  // ── Dashboard ───────────────────────────────────────────────────
+  String get hello => _p(const ['Assalomu alaykum', 'Здравствуйте', 'Hello']);
+  String get citizen => _p(const ['Fuqaro', 'Гражданин', 'Citizen']);
+  String get activeTicketTitle => _p(const ['Faol taloningiz', 'Ваш активный талон', 'Your active ticket']);
+  String get viewStatusBtn => _p(const ['Holatni ko\'rish', 'Смотреть статус', 'View status']);
+  String get noActiveShort => _p(const ['Faol talon yo\'q', 'Нет активного талона', 'No active ticket']);
+
+  // ── AI qo'shimcha ───────────────────────────────────────────────
+  String get aiSources => _p(const ['Manbalar', 'Источники', 'Sources']);
+  String get aiRouteBtn => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
+  String get aiRouteHint => _p(const [
+        'Bu masala mas\'ul xodimga yo\'naltiriladi',
+        'Этот вопрос будет направлен ответственному',
+        'This matter will be routed to a responsible officer',
+      ]);
+  String get aiDisclaimer => _p(const [
+        'Bu — umumiy maslahat, rasmiy qaror emas',
+        'Это — общая консультация, не официальное решение',
+        'This is general advice, not an official decision',
+      ]);
+
+  // ── Murojaatlarim ───────────────────────────────────────────────
+  String get murojaatTitle => _p(const ['Murojaatlarim', 'Мои обращения', 'My appeals']);
+  String get murojaatSubtitle => _p(const [
+        'Barcha murojaatlaringiz va ularning holati',
+        'Все ваши обращения и их статус',
+        'All your appeals and their status',
+      ]);
+  String get noMurojaat => _p(const ['Hali murojaat yo\'q', 'Обращений пока нет', 'No appeals yet']);
+  String get mStatusYangi => _p(const ['Yangi', 'Новое', 'New']);
+  String get mStatusJarayonda => _p(const ['Jarayonda', 'В процессе', 'In progress']);
+  String get mStatusKutilmoqda => _p(const ['Tasdiq kutilmoqda', 'Ожидает подтверждения', 'Awaiting confirmation']);
+  String get mStatusBajarildi => _p(const ['Bajarildi', 'Выполнено', 'Completed']);
+  String get mStatusBajarilmadi => _p(const ['Bajarilmadi', 'Не выполнено', 'Not completed']);
+  String get isbotLabel => _p(const ['Mas\'ul javobi (isbot)', 'Ответ ответственного', 'Officer\'s response']);
+  String get confirmQuestion => _p(const [
+        'Masalangiz hal qilindimi?',
+        'Ваш вопрос решён?',
+        'Was your issue resolved?',
+      ]);
+  String get confirmDone => _p(const ['Qilindi', 'Решено', 'Resolved']);
+  String get confirmNotDone => _p(const ['Qilinmadi', 'Не решено', 'Not resolved']);
+  String get deadlineLabel => _p(const ['Muddat', 'Срок', 'Deadline']);
+  String get submittedLabel => _p(const ['Yuborildi', 'Отправлено', 'Submitted']);
+  String get notDoneSent => _p(const [
+        '"Qilinmadi" belgilandi — murojaat administratorga yuborildi',
+        'Отмечено «Не решено» — обращение направлено администратору',
+        'Marked "Not resolved" — the appeal was sent to an administrator',
+      ]);
+  String get doneThanks => _p(const [
+        'Rahmat! Murojaat yopildi.',
+        'Спасибо! Обращение закрыто.',
+        'Thank you! The appeal is closed.',
+      ]);
+
+  // ── Ariza ───────────────────────────────────────────────────────
+  String get arizaTitle => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
+  String get arizaSubtitle => _p(const [
+        'Ma\'lumotlaringizni to\'ldiring — mas\'ul xodim ko\'radi',
+        'Заполните данные — их увидит ответственный',
+        'Fill in your details — a responsible officer will review it',
+      ]);
+  String get firstName => _p(const ['Ism', 'Имя', 'First name']);
+  String get lastName => _p(const ['Familiya', 'Фамилия', 'Last name']);
+  String get queueNumberOptional => _p(const ['Navbat raqami (ixtiyoriy)', 'Номер талона (необязательно)', 'Ticket number (optional)']);
+  String get problemLabel => _p(const ['Muammo / savolingiz', 'Проблема / вопрос', 'Your issue / question']);
+  String get submitBtn => _p(const ['Yuborish', 'Отправить', 'Submit']);
+  String get fillRequired => _p(const ['Ism va familiyani to\'ldiring', 'Заполните имя и фамилию', 'Fill in first and last name']);
+  String get arizaSuccess => _p(const [
+        'Arizangiz qabul qilindi. Navbatingizda mas\'ul ko\'radi.',
+        'Ваше обращение принято. Ответственный увидит его в вашу очередь.',
+        'Your appeal was received. The officer will see it at your turn.',
+      ]);
+  String get drawerAriza => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
 }

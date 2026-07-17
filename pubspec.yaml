@@ -38,6 +38,12 @@ dependencies:
   # Simple app-wide state (locale, theme, auth) — no codegen needed.
   provider: ^6.1.2
 
+  # HTTP client for the qabulhona backend API.
+  dio: ^5.7.0
+
+  # QR code on the queue ticket.
+  qr_flutter: ^4.1.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
