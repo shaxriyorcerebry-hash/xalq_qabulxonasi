@@ -5,6 +5,7 @@ import '../api/ai_api.dart';
 import '../core/app_state.dart';
 import '../data/app_data.dart';
 import '../models/models.dart';
+import '../widgets/animations.dart';
 import 'ariza/ariza_screen.dart';
 
 class AiChatScreen extends StatefulWidget {
@@ -102,25 +103,47 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: chips.map((c) => ActionChip(
-                        label: Text(c, style: const TextStyle(fontSize: 12.5)),
-                        onPressed: () => _send(c),
-                        side: BorderSide(color: scheme.outlineVariant),
-                        backgroundColor: scheme.surface,
-                      )).toList(),
+                  children: [
+                    // Tayyor savollar — ketma-ket (stagger) kirish animatsiyasi.
+                    for (var i = 0; i < chips.length; i++)
+                      FadeSlideIn(
+                        delay: Duration(milliseconds: i * 50),
+                        duration: const Duration(milliseconds: 300),
+                        begin: const Offset(0, 14),
+                        child: ActionChip(
+                          label: Text(chips[i], style: const TextStyle(fontSize: 12.5)),
+                          onPressed: () => _send(chips[i]),
+                          side: BorderSide(color: scheme.outlineVariant),
+                          backgroundColor: scheme.surface,
+                        ),
+                      ),
+                  ],
                 ),
               ],
-              ..._messages.map((m) => Padding(
+              // Har bir xabar pufakchasi — yumshoq fade + siljish bilan kiradi
+              // (key tufayli faqat yangi xabar animatsiya qilinadi).
+              for (var i = 0; i < _messages.length; i++)
+                FadeSlideIn(
+                  key: ValueKey('msg_$i'),
+                  begin: const Offset(0, 14),
+                  duration: const Duration(milliseconds: 300),
+                  child: Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: _Bubble(
-                      msg: m,
+                      msg: _messages[i],
                       onAriza: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => ArizaScreen(prefillQuestion: _lastQuestion(), aiSolution: m.text),
+                        builder: (_) => ArizaScreen(prefillQuestion: _lastQuestion(), aiSolution: _messages[i].text),
                       )),
                     ),
-                  )),
+                  ),
+                ),
               if (_thinking)
-                Padding(padding: const EdgeInsets.only(top: 12), child: _ThinkingBubble(label: t.aiThinking)),
+                FadeSlideIn(
+                  key: const ValueKey('thinking'),
+                  begin: const Offset(0, 14),
+                  duration: const Duration(milliseconds: 300),
+                  child: Padding(padding: const EdgeInsets.only(top: 12), child: _ThinkingBubble(label: t.aiThinking)),
+                ),
             ],
           ),
         ),

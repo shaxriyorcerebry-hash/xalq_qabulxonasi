@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
+import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/status_meta.dart';
 import 'murojaat_detail_screen.dart';
 
 class MurojaatListScreen extends StatefulWidget {
-  const MurojaatListScreen({super.key});
+  /// `true` bo'lsa alohida sahifa (drawer'dan push) — o'z AppBar'i bilan.
+  final bool asPage;
+  const MurojaatListScreen({super.key, this.asPage = false});
 
   @override
   State<MurojaatListScreen> createState() => _MurojaatListScreenState();
@@ -29,7 +32,7 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
     final t = app.t;
     final lang = app.lang;
 
-    return ListView(
+    final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         ScreenHeader(title: t.murojaatTitle, subtitle: t.murojaatSubtitle, icon: Icons.description_outlined),
@@ -40,42 +43,48 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
           ...List.generate(_items.length, (i) {
             final m = _items[i];
             final meta = StatusMeta.murojaat(m.status, t);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => MurojaatDetailScreen(
-                      murojaat: m,
-                      onStatusChanged: (s) => _update(i, s),
-                    ),
-                  )),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+            // Kartalar ketma-ket (stagger) kiradi, bosilganda yumshoq kichrayadi.
+            return FadeSlideIn(
+              delay: Duration(milliseconds: i * 65),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Pressable(
+                  child: Card(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => MurojaatDetailScreen(
+                          murojaat: m,
+                          onStatusChanged: (s) => _update(i, s),
+                        ),
+                      )),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(child: Text(m.title[lang]!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
-                            const SizedBox(width: 8),
-                            _StatusChip(meta: meta),
+                            Row(
+                              children: [
+                                Expanded(child: Text(m.title[lang]!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                                const SizedBox(width: 8),
+                                _StatusChip(meta: meta),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(Icons.tag, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+                                const SizedBox(width: 4),
+                                Text(m.id, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
+                                const SizedBox(width: 14),
+                                Icon(Icons.event, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+                                const SizedBox(width: 4),
+                                Text(_fmtDate(m.createdAt), style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
+                              ],
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(Icons.tag, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
-                            const SizedBox(width: 4),
-                            Text(m.id, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
-                            const SizedBox(width: 14),
-                            Icon(Icons.event, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
-                            const SizedBox(width: 4),
-                            Text(_fmtDate(m.createdAt), style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -83,6 +92,12 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
             );
           }),
       ],
+    );
+
+    if (!widget.asPage) return list;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.murojaatTitle)),
+      body: SafeArea(child: list),
     );
   }
 

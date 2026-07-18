@@ -134,6 +134,8 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Rasmni kerakli o'lchamda dekodlash — katta PNG xotirani band qilmasin.
+    final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 2.0;
     return Container(
       width: size,
       height: size,
@@ -149,8 +151,9 @@ class BrandLogo extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Image.asset(
-        'assets/images/xalq_qabulxona_icon.jpg',
+        'assets/images/xalq_qabulxona_icon.png',
         fit: BoxFit.cover,
+        cacheWidth: (size * dpr).ceil(),
         errorBuilder: (context, error, stack) => Container(
           color: Theme.of(context).colorScheme.primary,
           child: const Icon(Icons.account_balance, color: Colors.white),

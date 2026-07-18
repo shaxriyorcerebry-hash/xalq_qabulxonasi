@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
-import '../data/app_data.dart';
+import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import 'ai_chat_screen.dart';
 import 'ariza/ariza_screen.dart';
@@ -28,37 +28,22 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = app.t;
-    final scheme = Theme.of(context).colorScheme;
 
     final tabs = [
       DashboardScreen(onGoToTab: _goToTab),
       const QueueGetScreen(),
       const QueueStatusScreen(),
-      const MurojaatListScreen(),
       const AiChatScreen(),
     ];
-    final titles = [t.navHome, t.navGetQueue, t.navQueueStatus, t.navMurojaat, t.navAi];
 
     return Scaffold(
+      extendBody: true, // suzuvchi bottom bar orqasidan kontent ko'rinsin
       appBar: AppBar(
-        title: Row(
-          children: [
-            const BrandLogo(size: 34),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(titles[_index], style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.1)),
-                  Text(
-                    AppConfig.orgShort,
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: scheme.onSurface.withValues(alpha: 0.5)),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        automaticallyImplyLeading: false,
+        titleSpacing: 16,
+        title: const Align(
+          alignment: Alignment.centerLeft,
+          child: LanguageSwitch(compact: true),
         ),
         actions: [
           IconButton(
@@ -66,21 +51,112 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(app.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
             onPressed: app.toggleTheme,
           ),
+          Builder(
+            builder: (ctx) => IconButton(
+              tooltip: t.menu,
+              icon: const Icon(Icons.menu),
+              onPressed: () => Scaffold.of(ctx).openEndDrawer(),
+            ),
+          ),
           const SizedBox(width: 4),
         ],
       ),
-      drawer: const _AppDrawer(),
-      body: IndexedStack(index: _index, children: tabs),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _goToTab,
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: t.navHome),
-          NavigationDestination(icon: const Icon(Icons.confirmation_number_outlined), selectedIcon: const Icon(Icons.confirmation_number), label: t.navGetQueue),
-          NavigationDestination(icon: const Icon(Icons.monitor_heart_outlined), selectedIcon: const Icon(Icons.monitor_heart), label: t.navQueueStatus),
-          NavigationDestination(icon: const Icon(Icons.description_outlined), selectedIcon: const Icon(Icons.description), label: t.navMurojaat),
-          NavigationDestination(icon: const Icon(Icons.smart_toy_outlined), selectedIcon: const Icon(Icons.smart_toy), label: t.navAi),
+      endDrawer: const _AppDrawer(),
+      // Tab almashganda yumshoq fade (holat saqlanadi)
+      body: FadeIndexedStack(index: _index, children: tabs),
+      bottomNavigationBar: _CreativeBottomBar(
+        index: _index,
+        onSelect: _goToTab,
+        items: [
+          _NavItem(Icons.home_outlined, Icons.home_rounded, t.navHome),
+          _NavItem(Icons.confirmation_number_outlined, Icons.confirmation_number, t.navGetQueue),
+          _NavItem(Icons.monitor_heart_outlined, Icons.monitor_heart, t.navQueueStatus),
+          _NavItem(Icons.smart_toy_outlined, Icons.smart_toy, t.navAi),
         ],
+      ),
+    );
+  }
+}
+
+// ── Kreativ suzuvchi bottom bar (tanlangan element — to'ldirilgan pill) ──
+class _NavItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  const _NavItem(this.icon, this.activeIcon, this.label);
+}
+
+class _CreativeBottomBar extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onSelect;
+  final List<_NavItem> items;
+  const _CreativeBottomBar({required this.index, required this.onSelect, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      top: false,
+      // Bar animatsiyalari atrofdagi UI'ni qayta chizdirmasligi uchun alohida layer
+      child: RepaintBoundary(
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: scheme.outlineVariant),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withValues(alpha: 0.07), blurRadius: 18, offset: const Offset(0, 6)),
+            ],
+          ),
+          child: Row(
+            children: List.generate(items.length, (i) {
+              final it = items[i];
+              final selected = index == i;
+              return Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onSelect(i),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    decoration: BoxDecoration(
+                      color: selected ? scheme.primary : Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Tanlangan ikonka yumshoq kattalashadi
+                        AnimatedScale(
+                          scale: selected ? 1.0 : 0.9,
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(selected ? it.activeIcon : it.icon, size: 22, color: selected ? Colors.white : scheme.onSurface.withValues(alpha: 0.5)),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          it.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected ? Colors.white : scheme.onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
       ),
     );
   }
@@ -115,14 +191,23 @@ class _AppDrawer extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const BrandLogo(size: 54),
-                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      const BrandLogo(size: 66),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Text(
+                          'Xalq qabulxonasi',
+                          style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800, height: 1.15),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
                   Text(
                     app.userName ?? (app.pinfl != null ? 'PINFL ${app.pinfl}' : t.guestBtn),
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800),
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13, fontWeight: FontWeight.w600),
                   ),
-                  const SizedBox(height: 2),
-                  Text(AppConfig.orgShort, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
                 ],
               ),
             ),
@@ -130,33 +215,52 @@ class _AppDrawer extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
-                  _tile(context, Icons.edit_note, t.drawerAriza, () => push(const ArizaScreen()), highlight: true),
-                  const Divider(indent: 20, endIndent: 20, height: 16),
-                  _tile(context, Icons.assignment_turned_in_outlined, t.drawerQabul, () => push(const InfoPageScreen(page: InfoPage.qabul))),
-                  _tile(context, Icons.schedule_outlined, t.drawerJadval, () => push(const InfoPageScreen(page: InfoPage.jadval))),
-                  _tile(context, Icons.apartment_outlined, t.drawerBolimlar, () => push(const InfoPageScreen(page: InfoPage.bolimlar))),
-                  _tile(context, Icons.workspaces_outline, t.drawerXizmatlar, () => push(const InfoPageScreen(page: InfoPage.xizmatlar))),
-                  _tile(context, Icons.help_outline, t.drawerFaq, () => push(const InfoPageScreen(page: InfoPage.faq))),
-                  _tile(context, Icons.place_outlined, t.drawerContact, () => push(const InfoPageScreen(page: InfoPage.contact))),
-                  const Divider(indent: 20, endIndent: 20, height: 24),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.language, size: 20, color: scheme.primary),
-                        const SizedBox(width: 14),
-                        Text(t.language, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
-                        const Spacer(),
-                        const LanguageSwitch(compact: true),
-                      ],
-                    ),
+                  // Punktlar o'ngdan ketma-ket (stagger) kirib keladi —
+                  // drawer o'ngdan ochilgani uchun siljish ham o'ngdan
+                  FadeSlideIn(
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.description_outlined, t.navMurojaat, () => push(const MurojaatListScreen(asPage: true)), highlight: true),
                   ),
-                  SwitchListTile(
-                    value: app.isDark,
-                    onChanged: app.setDark,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-                    secondary: Icon(app.isDark ? Icons.dark_mode : Icons.light_mode_outlined, color: scheme.primary),
-                    title: Text(t.darkMode, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 40),
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.edit_note, t.drawerAriza, () => push(const ArizaScreen())),
+                  ),
+                  const FadeSlideIn(
+                    delay: Duration(milliseconds: 80),
+                    begin: Offset(18, 0),
+                    child: Divider(indent: 20, endIndent: 20, height: 16),
+                  ),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 120),
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.schedule_outlined, t.drawerJadval, () => push(const InfoPageScreen(page: InfoPage.jadval))),
+                  ),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 160),
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.help_outline, t.drawerFaq, () => push(const InfoPageScreen(page: InfoPage.faq))),
+                  ),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 200),
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.place_outlined, t.drawerContact, () => push(const InfoPageScreen(page: InfoPage.contact))),
+                  ),
+                  const FadeSlideIn(
+                    delay: Duration(milliseconds: 240),
+                    begin: Offset(18, 0),
+                    child: Divider(indent: 20, endIndent: 20, height: 24),
+                  ),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 280),
+                    begin: const Offset(18, 0),
+                    child: SwitchListTile(
+                      value: app.isDark,
+                      onChanged: app.setDark,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      secondary: Icon(app.isDark ? Icons.dark_mode : Icons.light_mode_outlined, color: scheme.primary),
+                      title: Text(t.darkMode, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                    ),
                   ),
                 ],
               ),

@@ -8,7 +8,7 @@ import 'package:xalq_qabulxonasi/core/app_state.dart';
 import 'package:xalq_qabulxonasi/main.dart';
 
 void main() {
-  testWidgets('Login ochiladi va kirishdan keyin shell chiqadi', (tester) async {
+  testWidgets('Splash -> Login -> shell oqimi ishlaydi', (tester) async {
     // Kattaroq virtual ekran — login formasi to'liq sig'ishi uchun.
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -22,19 +22,32 @@ void main() {
       ),
     );
 
+    // Avval splash ko'rinadi (brend nomi bilan).
+    expect(find.text('Xalq qabulxonasi'), findsWidgets);
+
+    // Splash tugashini kutamiz (repeat animatsiyalar borligi uchun
+    // pumpAndSettle emas, fikslangan pump'lar bilan).
+    await tester.pump(const Duration(milliseconds: 2900)); // _main tugaydi
+    await tester.pump(const Duration(milliseconds: 500)); // onDone kechikmasi
+    await tester.pump(const Duration(milliseconds: 500)); // AnimatedSwitcher
+    await tester.pump(const Duration(milliseconds: 700)); // login kirish animatsiyalari
+
     // Login sahifasida "Kirish" tugmasi va PINFL maydoni bo'lishi kerak.
     expect(find.text('Kirish'), findsOneWidget);
     expect(find.text('PINFL (JSHSHIR)'), findsOneWidget);
 
-    // Mehmon sifatida kirsak — bottom nav paydo bo'ladi.
-    // (Shell'da cheksiz "live" animatsiyalar bor, shuning uchun
-    // pumpAndSettle emas, fikslangan frame'lar bilan kutamiz.)
+    // Mehmon sifatida kirsak — shell (dashboard + kreativ bottom bar) chiqadi.
     await tester.tap(find.text('Mehmon sifatida davom etish'));
     await tester.pump(); // login() -> setState
-    await tester.pump(const Duration(milliseconds: 400)); // AnimatedSwitcher
+    await tester.pump(const Duration(milliseconds: 500)); // AnimatedSwitcher
+    await tester.pump(const Duration(milliseconds: 900)); // dashboard stagger
 
-    expect(find.byType(NavigationBar), findsOneWidget);
-    // 5 ta bottom tab.
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    // Bottom bar 4 tab yorlig'i.
+    expect(find.text('Asosiy'), findsWidgets);
+    expect(find.text('Navbat olish'), findsWidgets);
+    expect(find.text('Navbat holati'), findsWidgets);
+    expect(find.text('AI suhbat'), findsWidgets);
+    // Dashboard'da "Tezkor amallar" bo'limi ko'rinadi.
+    expect(find.text('Tezkor amallar'), findsOneWidget);
   });
 }

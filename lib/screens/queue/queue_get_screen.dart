@@ -6,6 +6,7 @@ import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
+import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
 
 class QueueGetScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        ScreenHeader(title: t.getTitle, subtitle: t.getSubtitle, icon: Icons.confirmation_number_outlined),
+        FadeSlideIn(child: ScreenHeader(title: t.getTitle, subtitle: t.getSubtitle, icon: Icons.confirmation_number_outlined)),
         if (_offline) ...[
           const SizedBox(height: 12),
           _OfflineBanner(text: t.offlineDemo),
@@ -97,59 +98,66 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
           ...List.generate(_directions.length, (i) {
             final dir = _directions[i];
             final selected = _selected == i;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => setState(() => _selected = i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: scheme.surface,
+            // Kirish: ketma-ket (stagger) + bosim effekti.
+            return FadeSlideIn(
+              delay: Duration(milliseconds: i * 60),
+              begin: const Offset(0, 18),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Pressable(
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 1.8 : 1),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: scheme.primary.withValues(alpha: selected ? 0.16 : 0.08),
-                            borderRadius: BorderRadius.circular(13),
-                          ),
-                          child: Icon(AppData.directionIcon(i), color: scheme.primary, size: 24),
+                      onTap: () => setState(() => _selected = i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 160),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 1.8 : 1),
                         ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(dir.name(lang), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                              const SizedBox(height: 3),
-                              Row(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: selected ? 0.16 : 0.08),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(AppData.directionIcon(i), color: scheme.primary, size: 24),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
-                                  const SizedBox(width: 4),
-                                  Text('${t.room} ${dir.room}', style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6))),
-                                  if (dir.department != null && dir.department!.isNotEmpty) ...[
-                                    const SizedBox(width: 12),
-                                    Icon(Icons.apartment_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
-                                    const SizedBox(width: 4),
-                                    Flexible(child: Text(dir.department!, style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6)), overflow: TextOverflow.ellipsis)),
-                                  ],
+                                  Text(dir.name(lang), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
+                                      const SizedBox(width: 4),
+                                      Text('${t.room} ${dir.room}', style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6))),
+                                      if (dir.department != null && dir.department!.isNotEmpty) ...[
+                                        const SizedBox(width: 12),
+                                        Icon(Icons.apartment_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
+                                        const SizedBox(width: 4),
+                                        Flexible(child: Text(dir.department!, style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6)), overflow: TextOverflow.ellipsis)),
+                                      ],
+                                    ],
+                                  ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                                color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.3)),
+                          ],
                         ),
-                        Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                            color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.3)),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -260,16 +268,27 @@ class _TicketSheet extends StatelessWidget {
                 children: [
                   Text(t.ticketNumber, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13)),
                   const SizedBox(height: 6),
-                  Text(ticket.number, style: const TextStyle(color: Colors.white, fontSize: 46, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                  // Raqam — yumshoq "pop" bilan paydo bo'ladi.
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0.85, end: 1),
+                    duration: const Duration(milliseconds: 600),
+                    curve: Curves.elasticOut,
+                    builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+                    child: Text(ticket.number, style: const TextStyle(color: Colors.white, fontSize: 46, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                  ),
                   const SizedBox(height: 14),
-                  // QR
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                    child: QrImageView(
-                      data: ticket.qrUrl ?? ticket.qrToken ?? ticket.number,
-                      size: 128,
-                      padding: EdgeInsets.zero,
+                  // QR — raqamdan biroz keyin kirib keladi.
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 150),
+                    begin: const Offset(0, 14),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                      child: QrImageView(
+                        data: ticket.qrUrl ?? ticket.qrToken ?? ticket.number,
+                        size: 128,
+                        padding: EdgeInsets.zero,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),

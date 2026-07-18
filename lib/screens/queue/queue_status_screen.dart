@@ -8,6 +8,7 @@ import '../../core/app_state.dart';
 import '../../core/config.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
+import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/status_meta.dart';
 
@@ -18,7 +19,7 @@ class QueueStatusScreen extends StatefulWidget {
   State<QueueStatusScreen> createState() => _QueueStatusScreenState();
 }
 
-class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTickerProviderStateMixin {
+class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _api = QueueApi();
   Timer? _timer;
   late final AnimationController _pulse;
@@ -27,15 +28,33 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
-    _timer = Timer.periodic(ApiConfig.queuePollInterval, (_) => _refresh());
+    _startPolling();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _pulse.dispose();
     super.dispose();
+  }
+
+  /// Polling'ni (qayta) ishga tushiradi — takrorlanmasligi uchun avval bekor qilinadi.
+  void _startPolling() {
+    _timer?.cancel();
+    _timer = Timer.periodic(ApiConfig.queuePollInterval, (_) => _refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Batareya optimizatsiyasi: ilova fonda bo'lsa polling to'xtaydi.
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      _timer?.cancel();
+    } else if (state == AppLifecycleState.resumed) {
+      _startPolling();
+    }
   }
 
   Future<void> _refresh() async {
@@ -92,7 +111,8 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
         Row(
           children: [
             Expanded(child: ScreenHeader(title: t.statusTitle, subtitle: t.statusSubtitle, icon: Icons.monitor_heart_outlined)),
-            _LiveBadge(label: t.liveNow),
+            // RepaintBoundary — pulslanuvchi badge butun ekranni qayta chizdirmasin.
+            RepaintBoundary(child: _LiveBadge(label: t.liveNow)),
           ],
         ),
         if (_offline && ticket != null) ...[
@@ -100,7 +120,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
           _amberBanner(t.offlineDemo),
         ],
         const SizedBox(height: 20),
-        if (ticket == null) _emptyState(context, app) else _TicketCard(ticket: ticket, pulse: _pulse),
+        if (ticket == null) _emptyState(context, app) else FadeSlideIn(child: _TicketCard(ticket: ticket, pulse: _pulse)),
         const SizedBox(height: 24),
         SectionLabel(t.remainingQueues, icon: Icons.list_alt_outlined),
         const _OtherQueues(),
@@ -169,21 +189,33 @@ class _TicketCard extends StatelessWidget {
         children: [
           Text(t.yourNumber, style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6))),
           const SizedBox(height: 8),
-          ScaleTransition(
-            scale: Tween(begin: 1.0, end: calling ? 1.06 : 1.02).animate(CurvedAnimation(parent: pulse, curve: Curves.easeInOut)),
-            child: Text(ticket.number, style: TextStyle(fontSize: 54, fontWeight: FontWeight.w900, letterSpacing: 2, color: scheme.primary)),
+          // RepaintBoundary — puls faqat raqamni qayta chizadi, butun kartani emas.
+          RepaintBoundary(
+            child: ScaleTransition(
+              scale: Tween(begin: 1.0, end: calling ? 1.06 : 1.02).animate(CurvedAnimation(parent: pulse, curve: Curves.easeInOut)),
+              child: Text(ticket.number, style: TextStyle(fontSize: 54, fontWeight: FontWeight.w900, letterSpacing: 2, color: scheme.primary)),
+            ),
           ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-            decoration: BoxDecoration(color: meta.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(30)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(meta.icon, size: 18, color: meta.color),
-                const SizedBox(width: 8),
-                Text(meta.label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: meta.color)),
-              ],
+          // Holat o'zgarganda chip yumshoq fade+scale bilan almashadi.
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 240),
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: ScaleTransition(scale: Tween(begin: 0.92, end: 1.0).animate(anim), child: child),
+            ),
+            child: Container(
+              key: ValueKey(ticket.status),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              decoration: BoxDecoration(color: meta.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(30)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(meta.icon, size: 18, color: meta.color),
+                  const SizedBox(width: 8),
+                  Text(meta.label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: meta.color)),
+                ],
+              ),
             ),
           ),
           if (calling) ...[
@@ -201,7 +233,7 @@ class _TicketCard extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              _cell(context, Icons.people_outline, t.peopleAhead, ticket.status == TicketStatus.completed ? '—' : '${ticket.position} ${t.people}'),
+              _cell(context, Icons.people_outline, t.peopleAhead, ticket.status == TicketStatus.completed ? '—' : '${ticket.position} ${t.people}', animateValue: true),
               const SizedBox(width: 12),
               _cell(context, Icons.schedule, t.estimatedTime, ticket.estimatedWaitMinutes != null ? '~ ${ticket.estimatedWaitMinutes} ${t.waitMinutes}' : '—'),
             ],
@@ -222,8 +254,13 @@ class _TicketCard extends StatelessWidget {
     );
   }
 
-  Widget _cell(BuildContext context, IconData icon, String label, String value) {
+  Widget _cell(BuildContext context, IconData icon, String label, String value, {bool animateValue = false}) {
     final scheme = Theme.of(context).colorScheme;
+    final valueText = Text(value,
+        key: animateValue ? ValueKey(value) : null,
+        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis);
     return Expanded(
       child: Container(
         padding: const EdgeInsets.all(14),
@@ -239,7 +276,11 @@ class _TicketCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Text(value, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
+            // Qiymat o'zgarganda yumshoq almashinuv (masalan, "Oldingizda").
+            if (animateValue)
+              AnimatedSwitcher(duration: const Duration(milliseconds: 200), child: valueText)
+            else
+              valueText,
           ],
         ),
       ),
@@ -256,31 +297,38 @@ class _OtherQueues extends StatelessWidget {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
 
+    final queues = AppData.otherQueues;
     return Column(
-      children: AppData.otherQueues.map((q) {
+      children: List.generate(queues.length, (i) {
+        final q = queues[i];
         final meta = StatusMeta.ticket(q.status, t);
         final dim = q.status == TicketStatus.completed;
-        return Opacity(
-          opacity: dim ? 0.5 : 1,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: scheme.outlineVariant)),
-            child: Row(
-              children: [
-                Text(q.number, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                const SizedBox(width: 12),
-                Container(width: 8, height: 8, decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle)),
-                const SizedBox(width: 6),
-                Expanded(child: Text(meta.label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.65)))),
-                Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.45)),
-                const SizedBox(width: 4),
-                Text(q.room, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
-              ],
+        // Kirish: qatorlar ketma-ket (stagger) paydo bo'ladi.
+        return FadeSlideIn(
+          delay: Duration(milliseconds: i * 55),
+          begin: const Offset(0, 14),
+          child: Opacity(
+            opacity: dim ? 0.5 : 1,
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: scheme.outlineVariant)),
+              child: Row(
+                children: [
+                  Text(q.number, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 12),
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(meta.label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.65)))),
+                  Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.45)),
+                  const SizedBox(width: 4),
+                  Text(q.room, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
+                ],
+              ),
             ),
           ),
         );
-      }).toList(),
+      }),
     );
   }
 }

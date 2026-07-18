@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../api/applications_api.dart';
 import '../../core/app_state.dart';
+import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
 
 class ArizaScreen extends StatefulWidget {
@@ -84,28 +85,42 @@ class _ArizaScreenState extends State<ArizaScreen> {
                 children: [
                   ScreenHeader(title: t.arizaTitle, subtitle: t.arizaSubtitle, icon: Icons.edit_note),
                   const SizedBox(height: 20),
-                  _field(t.firstName, _firstName, Icons.person_outline),
+                  // Forma maydonlari — ketma-ket (stagger) kirish animatsiyasi.
+                  _staggered(0, _field(t.firstName, _firstName, Icons.person_outline)),
                   const SizedBox(height: 14),
-                  _field(t.lastName, _lastName, Icons.badge_outlined),
+                  _staggered(1, _field(t.lastName, _lastName, Icons.badge_outlined)),
                   const SizedBox(height: 14),
-                  _field(t.queueNumberOptional, _queueNumber, Icons.confirmation_number_outlined),
+                  _staggered(2, _field(t.queueNumberOptional, _queueNumber, Icons.confirmation_number_outlined)),
                   const SizedBox(height: 14),
-                  _field(t.problemLabel, _question, Icons.chat_outlined, maxLines: 4),
+                  _staggered(3, _field(t.problemLabel, _question, Icons.chat_outlined, maxLines: 4)),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
                     Text(_error!, style: TextStyle(color: scheme.error, fontSize: 13)),
                   ],
                   const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: _sending ? null : () => _submit(app),
-                    icon: _sending
-                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : const Icon(Icons.send_rounded, size: 20),
-                    label: Text(t.submitBtn),
+                  _staggered(
+                    4,
+                    FilledButton.icon(
+                      onPressed: _sending ? null : () => _submit(app),
+                      icon: _sending
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.send_rounded, size: 20),
+                      label: Text(t.submitBtn),
+                    ),
                   ),
                 ],
               ),
       ),
+    );
+  }
+
+  /// Stagger yordamchisi — maydonlar `i * 70ms` kechikish bilan kiradi.
+  Widget _staggered(int i, Widget child) {
+    return FadeSlideIn(
+      delay: Duration(milliseconds: i * 70),
+      begin: const Offset(0, 16),
+      duration: const Duration(milliseconds: 350),
+      child: child,
     );
   }
 
@@ -139,11 +154,28 @@ class _SuccessView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.check_circle, size: 72, color: scheme.primary),
+          // Check ikonka — elastik "pop" effekti bilan kattalashadi.
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.4, end: 1),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.elasticOut,
+            builder: (context, v, child) => Transform.scale(scale: v, child: child),
+            child: Icon(Icons.check_circle, size: 72, color: scheme.primary),
+          ),
           const SizedBox(height: 20),
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4)),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 200),
+            begin: const Offset(0, 16),
+            duration: const Duration(milliseconds: 350),
+            child: Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4)),
+          ),
           const SizedBox(height: 28),
-          FilledButton(onPressed: onClose, child: Text(app.t.ok)),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 350),
+            begin: const Offset(0, 16),
+            duration: const Duration(milliseconds: 350),
+            child: FilledButton(onPressed: onClose, child: Text(app.t.ok)),
+          ),
         ],
       ),
     );

@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../data/app_data.dart';
+import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/status_meta.dart';
 import '../ariza/ariza_screen.dart';
 import '../info/info_pages.dart';
+import '../murojaat/murojaat_list_screen.dart';
 
 /// Asosiy (dashboard) — salom + faol talon + tezkor amallar + info yorliqlari.
 class DashboardScreen extends StatelessWidget {
@@ -25,103 +27,130 @@ class DashboardScreen extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         // ── Salom banneri ──
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [scheme.primary, scheme.secondary],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+        FadeSlideIn(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [scheme.primary, scheme.secondary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
             ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${t.hello},',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14)),
-                    const SizedBox(height: 3),
-                    Text(
-                      app.userName ?? (app.pinfl != null ? 'PINFL ${app.pinfl}' : t.citizen),
-                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(AppConfig.orgShort,
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
-                  ],
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${t.hello},',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14)),
+                      const SizedBox(height: 3),
+                      Text(
+                        app.userName ?? (app.pinfl != null ? 'PINFL ${app.pinfl}' : t.citizen),
+                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(AppConfig.orgShort,
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
+                    ],
+                  ),
                 ),
-              ),
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white.withValues(alpha: 0.18),
-                child: const Icon(Icons.person, color: Colors.white, size: 30),
-              ),
-            ],
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: Colors.white.withValues(alpha: 0.18),
+                  child: const Icon(Icons.person, color: Colors.white, size: 30),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 20),
 
         // ── Faol talon mini-kartasi ──
         if (ticket != null) ...[
-          _ActiveTicketCard(onTap: () => onGoToTab(2)),
+          FadeSlideIn(
+            delay: const Duration(milliseconds: 90),
+            child: _ActiveTicketCard(onTap: () => onGoToTab(2)),
+          ),
           const SizedBox(height: 20),
         ],
 
-        // ── Tezkor amallar ──
-        SectionLabel(t.quickActions, icon: Icons.bolt),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 1.55,
+        // ── Tezkor amallar (bottom bar'da yo'q bo'lganlar) ──
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 140),
+          child: SectionLabel(t.quickActions, icon: Icons.bolt),
+        ),
+        Row(
           children: [
-            _ActionTile(icon: Icons.confirmation_number, label: t.navGetQueue, onTap: () => onGoToTab(1)),
-            _ActionTile(icon: Icons.monitor_heart, label: t.navQueueStatus, onTap: () => onGoToTab(2)),
-            _ActionTile(icon: Icons.description_outlined, label: t.navMurojaat, onTap: () => onGoToTab(3)),
-            _ActionTile(icon: Icons.smart_toy, label: t.navAi, onTap: () => onGoToTab(4)),
-            _ActionTile(
-              icon: Icons.edit_note,
-              label: t.arizaTitle,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArizaScreen())),
+            Expanded(
+              child: FadeSlideIn(
+                delay: const Duration(milliseconds: 200),
+                child: _ActionTile(
+                  icon: Icons.description_outlined,
+                  label: t.navMurojaat,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MurojaatListScreen(asPage: true))),
+                ),
+              ),
             ),
-            _ActionTile(
-              icon: Icons.help_outline,
-              label: t.drawerFaq,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfoPageScreen(page: InfoPage.faq))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FadeSlideIn(
+                delay: const Duration(milliseconds: 270),
+                child: _ActionTile(
+                  icon: Icons.edit_note,
+                  label: t.arizaTitle,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArizaScreen())),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FadeSlideIn(
+                delay: const Duration(milliseconds: 340),
+                child: _ActionTile(
+                  icon: Icons.help_outline,
+                  label: t.drawerFaq,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfoPageScreen(page: InfoPage.faq))),
+                ),
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
 
-        // ── Ma'lumot yorliqlari ──
-        SectionLabel(t.navInfo, icon: Icons.info_outline),
-        ...AppData.cards.map((c) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Card(
-              child: ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(11),
+        // ── Ma'lumot (qabul tartibi, bo'limlar, xizmatlar) ──
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 380),
+          child: SectionLabel(t.navInfo, icon: Icons.info_outline),
+        ),
+        ...[InfoPage.qabul, InfoPage.bolimlar, InfoPage.xizmatlar].indexed.map((entry) {
+          final (i, page) = entry;
+          final c = AppData.cards.firstWhere((c) => c.route == page.name);
+          return FadeSlideIn(
+            delay: Duration(milliseconds: 430 + i * 80),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Pressable(
+                child: Card(
+                  child: ListTile(
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(c.icon, color: scheme.primary, size: 22),
+                    ),
+                    title: Text(c.title[lang]!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                    subtitle: Text(c.desc[lang]!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InfoPageScreen(page: page))),
                   ),
-                  child: Icon(c.icon, color: scheme.primary, size: 22),
                 ),
-                title: Text(c.title[lang]!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                subtitle: Text(c.desc[lang]!, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  final page = InfoPage.values.firstWhere((p) => p.name == c.route, orElse: () => InfoPage.qabul);
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => InfoPageScreen(page: page)));
-                },
               ),
             ),
           );
@@ -203,29 +232,35 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
+    return Pressable(
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+            child: Column(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: Icon(icon, color: scheme.primary, size: 24),
                 ),
-                child: Icon(icon, color: scheme.primary, size: 22),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13), maxLines: 2, overflow: TextOverflow.ellipsis),
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, height: 1.2),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
           ),
         ),
       ),

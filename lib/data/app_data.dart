@@ -10,7 +10,7 @@ class AppConfig {
   static const String phone = '(70) 100-00-00';
   static const String trustPhone = '1000';
   static const String email = 'info@xalqqabulxona.uz';
-  static const String logoAsset = 'assets/images/xalq_qabulxona_icon.jpg';
+  static const String logoAsset = 'assets/images/xalq_qabulxona_icon.png';
 }
 
 /// Barcha demo kontent (dizayn bosqichi — hardcoded, 3 tilda).

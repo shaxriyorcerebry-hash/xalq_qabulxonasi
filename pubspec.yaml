@@ -55,6 +55,21 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
+  # Launcher (app) ikonkasini generatsiya qiladi — Android mipmap + iOS AppIcon.
+  flutter_launcher_icons: ^0.14.4
+
+# App launcher ikonkasi — `dart run flutter_launcher_icons` bilan generatsiya qilinadi.
+# Manba rasmlar `launcher_icon/` da (assetlarga bundle qilinmaydi).
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "launcher_icon/master.png"
+  remove_alpha_ios: true
+  background_color_ios: "#FFFFFF"
+  min_sdk_android: 21
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "launcher_icon/foreground.png"
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

@@ -54,6 +54,11 @@ class Tr {
         'Народная приёмная Президента Республики Узбекистан',
         "Public Reception of the President of the Republic of Uzbekistan",
       ]);
+  String get orgFullNameRegional => _p(const [
+        "O'zbekiston Respublikasi Prezidentining Toshkent viloyatidagi Xalq qabulxonasi",
+        'Народная приёмная Президента Республики Узбекистан в Ташкентской области',
+        "Public Reception of the President of the Republic of Uzbekistan in Tashkent region",
+      ]);
   String get back => _p(const ['Orqaga', 'Назад', 'Back']);
   String get close => _p(const ['Yopish', 'Закрыть', 'Close']);
   String get retry => _p(const ['Qayta urinish', 'Повторить', 'Retry']);

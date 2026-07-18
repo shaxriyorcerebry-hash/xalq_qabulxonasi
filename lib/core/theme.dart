@@ -28,7 +28,14 @@ class AppColors {
 class AppTheme {
   AppTheme._();
 
-  static ThemeData light() {
+  // Memoizatsiya — til/tema almashganda ThemeData qayta qurilmasin.
+  static ThemeData? _lightCache;
+  static ThemeData? _darkCache;
+
+  static ThemeData light() => _lightCache ??= _buildLight();
+  static ThemeData dark() => _darkCache ??= _buildDark();
+
+  static ThemeData _buildLight() {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.navy,
       brightness: Brightness.light,
@@ -44,7 +51,7 @@ class AppTheme {
     return _base(scheme, AppColors.lightBg, AppColors.lightBorder);
   }
 
-  static ThemeData dark() {
+  static ThemeData _buildDark() {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.navy,
       brightness: Brightness.dark,
@@ -68,6 +75,14 @@ class AppTheme {
       scaffoldBackgroundColor: bg,
       fontFamily: 'Roboto',
       splashFactory: InkSparkle.splashFactory,
+      // Sahifalar orasida silliq fade+surilish — barcha platformada bir xil.
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+      }),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
         foregroundColor: scheme.onSurface,
