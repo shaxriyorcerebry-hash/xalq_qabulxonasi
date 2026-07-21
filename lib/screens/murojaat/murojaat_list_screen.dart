@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/api_client.dart';
+import '../../api/applications_api.dart';
 import '../../core/app_state.dart';
 import '../../core/l10n.dart';
-import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
@@ -31,9 +32,40 @@ class MurojaatListScreen extends StatefulWidget {
 }
 
 class _MurojaatListScreenState extends State<MurojaatListScreen> {
-  // BACKEND: GET /applications (fuqaro murojaatlari) tayyor bo'lganda API'dan olinadi (ADR-011 / TZ §10).
-  final List<Murojaat> _items = AppData.demoMurojaatlar();
+  final _api = ApplicationsApi();
+
+  // `GET /applications/mine` — jonli. `null` yuklanmoqda, `_error` — xato.
+  List<Murojaat> _items = [];
+  bool _loading = true;
+  String? _error;
   _Filter _filter = _Filter.all;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    // Mehmon — serverда murojaatlari yo'q (token yo'q) → bo'sh ro'yxat.
+    if (app.token == null) {
+      if (mounted) setState(() { _items = []; _loading = false; _error = null; });
+      return;
+    }
+    setState(() { _loading = true; _error = null; });
+    try {
+      final items = await _api.fetchMine();
+      if (!mounted) return;
+      setState(() { _items = items; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e is ApiException ? e.message : '$e';
+      });
+    }
+  }
 
   void _replace(String id, Murojaat updated) {
     final i = _items.indexWhere((m) => m.id == id);
@@ -69,7 +101,11 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
           onChanged: (f) => setState(() => _filter = f),
         ),
         const SizedBox(height: 16),
-        if (visible.isEmpty)
+        if (_loading)
+          const Padding(padding: EdgeInsets.symmetric(vertical: 60), child: Center(child: CircularProgressIndicator()))
+        else if (_error != null)
+          _errorView(context, t)
+        else if (visible.isEmpty)
           _empty(context, t.noMurojaat)
         else
           ...List.generate(visible.length, (i) {
@@ -101,10 +137,35 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
       ],
     );
 
-    if (!widget.asPage) return list;
+    // Pastga tortib yangilash (jonli ro'yxat).
+    final refreshable = RefreshIndicator(onRefresh: _load, child: list);
+    if (!widget.asPage) return refreshable;
     return Scaffold(
       appBar: AppBar(title: Text(t.murojaatTitle)),
-      body: SafeArea(child: list),
+      body: SafeArea(child: refreshable),
+    );
+  }
+
+  Widget _errorView(BuildContext context, Tr t) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.cloud_off_outlined, size: 48, color: scheme.error.withValues(alpha: 0.7)),
+          const SizedBox(height: 12),
+          Text(t.loadError, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(_error ?? '', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6))),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh, size: 18), label: Text(t.retry)),
+        ],
+      ),
     );
   }
 

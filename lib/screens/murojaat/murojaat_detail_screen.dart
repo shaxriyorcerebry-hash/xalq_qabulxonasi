@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/applications_api.dart';
 import '../../core/app_state.dart';
 import '../../core/l10n.dart';
 import '../../models/models.dart';
@@ -19,8 +20,10 @@ class MurojaatDetailScreen extends StatefulWidget {
 }
 
 class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
+  final _api = ApplicationsApi();
   late Murojaat _m = widget.murojaat;
   String? _flash;
+  bool _busy = false;
 
   void _apply(Murojaat updated, String flash) {
     setState(() {
@@ -30,14 +33,33 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
     widget.onChanged(updated);
   }
 
+  /// API amalini bajaradi; muvaffaqiyatli bo'lsa lokal holatni yangilaydi,
+  /// aks holda xato flash ko'rsatadi (server holatni o'zgartirmagan).
+  Future<bool> _run(AppState app, Future<bool> Function() action) async {
+    if (_busy) return false;
+    setState(() => _busy = true);
+    try {
+      final ok = await action();
+      if (!ok && mounted) setState(() => _flash = app.t.loadError);
+      return ok;
+    } catch (_) {
+      if (mounted) setState(() => _flash = app.t.loadError);
+      return false;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   StatusEvent _ev(MurojaatStatus s, {Map<Lang, String>? note}) =>
       StatusEvent(status: s, at: DateTime.now(), note: note);
 
   // ── Amallar (TZ §5) ───────────────────────────────────────────────
   Future<void> _cancel(AppState app) async {
-    // BACKEND: POST /applications/{id}/cancel (TZ §5.1).
+    // POST /applications/{id}/cancel (TZ §5.1).
     final reason = await _sheet(app, title: app.t.cancelConfirmTitle, hint: app.t.cancelReasonLabel, required: false);
     if (reason == null) return;
+    final ok = await _run(app, () => _api.cancel(_m.id, reason: reason.isEmpty ? null : reason));
+    if (!ok) return;
     _apply(
       _m.copyWith(status: MurojaatStatus.bekorQilindi, history: [..._m.history, _ev(MurojaatStatus.bekorQilindi)]),
       app.t.cancelDone,
@@ -45,9 +67,11 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
   }
 
   Future<void> _provideInfo(AppState app) async {
-    // BACKEND: POST /applications/{id}/info (PENDING_INFO → IN_PROGRESS).
+    // POST /applications/{id}/info (PENDING_INFO → IN_PROGRESS).
     final info = await _sheet(app, title: app.t.provideInfo, hint: app.t.provideInfoHint, required: true);
     if (info == null) return;
+    final ok = await _run(app, () => _api.provideInfo(_m.id, text: info));
+    if (!ok) return;
     _apply(
       _m.copyWith(status: MurojaatStatus.jarayonda, history: [..._m.history, _ev(MurojaatStatus.jarayonda)]),
       app.t.infoSent,
@@ -55,9 +79,11 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
   }
 
   Future<void> _resolved(AppState app) async {
-    // BACKEND: POST /applications/{id}/confirm (COMPLETED → CLOSED + baho) (TZ §5.2).
+    // POST /applications/{id}/confirm-close (COMPLETED → CLOSED + baho) (TZ §5.2).
     final rating = await _ratingSheet(app);
     if (rating == null) return;
+    final ok = await _run(app, () => _api.confirmClose(_m.id, rating: rating));
+    if (!ok) return;
     _apply(
       _m.copyWith(status: MurojaatStatus.yopildi, rating: rating, history: [..._m.history, _ev(MurojaatStatus.yopildi)]),
       app.t.doneThanks,
@@ -65,9 +91,11 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
   }
 
   Future<void> _notResolved(AppState app) async {
-    // BACKEND: POST /applications/{id}/reopen (COMPLETED → REOPENED, izoh majburiy) (TZ §5.2).
+    // POST /applications/{id}/reopen (COMPLETED → REOPENED, izoh majburiy) (TZ §5.2).
     final reason = await _sheet(app, title: app.t.confirmNotDone, hint: app.t.rejectReasonHint, required: true);
     if (reason == null) return;
+    final ok = await _run(app, () => _api.reopen(_m.id, comment: reason));
+    if (!ok) return;
     final newCount = _m.reopenCount + 1;
     _apply(
       _m.copyWith(

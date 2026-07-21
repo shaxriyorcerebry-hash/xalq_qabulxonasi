@@ -27,16 +27,17 @@ class DuplicateHit {
       );
 }
 
-/// Murojaat (ariza) API — TZ §10 + ADR-018 (dedup) + ADR-019 (kanal).
+/// Murojaat (ariza) API — TZ §10/§11 + ADR-018 (dedup) + ADR-019 (kanal).
 ///
-/// ⚠️ BACKEND: endpointlar yozilgan, lekin `qabulxona.gennis.uz` ga **hali
-/// deploy qilinmagan** (`/api/applications` → 404). Shu sabab har metod
-/// demo javob bilan ishlaydi va deploy bo'lgach `_live` ni yoqish kifoya.
+/// ✅ BACKEND: endpointlar `qabulxona.gennis.uz` ga **deploy qilingan**
+/// (2026-07-21 tekshiruvi: `/applications/*` → `401`, ya'ni jonli). Shu sabab
+/// `_live = true` — barcha metodlar haqiqiy API bilan ishlaydi. Demo javoblar
+/// faqat `_live=false` (offline sinov) uchun qoldirilgan.
 class ApplicationsApi {
   final _client = ApiClient.instance;
 
-  /// Deploy bo'lgach `true` qilinadi (yoki config'dan olinadi).
-  static const bool _live = false;
+  /// Jonli backend. Offline demo uchun `false` qilinadi.
+  static const bool _live = true;
 
   /// ADR-019 — kanal murojaat qaysi darajaga tushishini belgilaydi.
   /// `mobile` → tuman/shahar · `kiosk` → viloyat. Ilova doim `mobile` yuboradi.
@@ -161,6 +162,17 @@ class ApplicationsApi {
       'comment': ?comment,
     });
     return res.statusCode == 200;
+  }
+
+  /// `POST /applications/{id}/info` — `PENDING_INFO` javobi (TZ §11.6).
+  /// Backend maydoni — `body`.
+  Future<bool> provideInfo(String id, {required String text}) async {
+    if (!_live) {
+      await Future.delayed(const Duration(milliseconds: 350));
+      return true;
+    }
+    final res = await _client.dio.post('/applications/$id/info', data: {'body': text});
+    return res.statusCode == 200 || res.statusCode == 201;
   }
 
   /// `POST /applications/{id}/reopen` — "Hal etilmadi", **izoh majburiy**.

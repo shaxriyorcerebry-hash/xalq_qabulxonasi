@@ -326,13 +326,19 @@ class Murojaat {
   /// bitta tilda keladi — uchala til kalitiga bir xil qiymat qo'yiladi.
   factory Murojaat.fromApi(Map<String, dynamic> j) {
     Map<Lang, String> l(String s) => {for (final lang in Lang.values) lang: s};
+    // Backend `category`/`organization` ni **ichki obyekt** (`{id, name}`)
+    // qilib qaytaradi (TZ §11); eski tekis `*_name` variantini ham qo'llaymiz.
+    String nameOf(dynamic nested, dynamic flat) {
+      if (nested is Map) return '${nested['name'] ?? nested['full_name'] ?? ''}';
+      return '${nested ?? flat ?? ''}';
+    }
     return Murojaat(
       id: '${j['id']}',
       number: '${j['number'] ?? ''}',
       title: l('${j['title'] ?? ''}'),
       body: l('${j['body'] ?? ''}'),
-      category: l('${j['category_name'] ?? j['category'] ?? ''}'),
-      directionName: '${j['organization_name'] ?? j['organization'] ?? ''}',
+      category: l(nameOf(j['category'], j['category_name'])),
+      directionName: nameOf(j['organization'], j['organization_name']),
       priority: MurojaatPriority.values.asNameMap()[j['priority']] ?? MurojaatPriority.normal,
       createdAt: DateTime.tryParse('${j['created_at']}')?.toLocal() ?? DateTime.now(),
       status: murojaatStatusFromApi(j['status'] as String?),

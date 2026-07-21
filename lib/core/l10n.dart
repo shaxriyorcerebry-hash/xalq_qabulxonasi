@@ -62,6 +62,7 @@ class Tr {
   String get back => _p(const ['Orqaga', 'Назад', 'Back']);
   String get close => _p(const ['Yopish', 'Закрыть', 'Close']);
   String get retry => _p(const ['Qayta urinish', 'Повторить', 'Retry']);
+  String get loadError => _p(const ['Ma\'lumotni yuklab bo\'lmadi', 'Не удалось загрузить', 'Could not load']);
   String get cancel => _p(const ['Bekor qilish', 'Отмена', 'Cancel']);
   String get ok => _p(const ['OK', 'ОК', 'OK']);
   String get loading => _p(const ['Yuklanmoqda…', 'Загрузка…', 'Loading…']);
