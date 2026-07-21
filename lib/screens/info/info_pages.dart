@@ -2,10 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/l10n.dart';
 import '../../data/app_data.dart';
+import '../../data/info_data.dart';
+import '../../widgets/animations.dart';
+import '../../widgets/fx.dart';
 import '../../widgets/common.dart';
 
-enum InfoPage { qabul, jadval, bolimlar, xizmatlar, faq, contact }
+/// Bo'lim tugmalari urg'u ranglari (info_kiosk bilan bir xil).
+const List<Color> _personalAccent = [Color(0xFF1E4B8F), Color(0xFF2563EB)];
+const List<Color> _sayyorAccent = [Color(0xFF0E7490), Color(0xFF0891B2)];
+
+/// Ma'lumot bo'limlari (info_kiosk home ekranidan ko'chirilgan, AI'siz —
+/// AI maslahatchi ilovada alohida tab).
+enum InfoPage { qabul, jadval, faq, contact }
 
 class InfoPageScreen extends StatelessWidget {
   final InfoPage page;
@@ -15,12 +25,11 @@ class InfoPageScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = app.t;
+    final lang = app.lang;
 
     final titles = {
       InfoPage.qabul: t.drawerQabul,
       InfoPage.jadval: t.drawerJadval,
-      InfoPage.bolimlar: t.drawerBolimlar,
-      InfoPage.xizmatlar: t.drawerXizmatlar,
       InfoPage.faq: t.drawerFaq,
       InfoPage.contact: t.drawerContact,
     };
@@ -28,285 +37,733 @@ class InfoPageScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(titles[page]!)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-          children: [_body(context, app)],
-        ),
+        child: switch (page) {
+          InfoPage.qabul => _QabulBody(lang: lang, t: t),
+          InfoPage.jadval => _JadvalHub(t: t),
+          InfoPage.faq => _FaqBody(lang: lang),
+          InfoPage.contact => _ContactBody(t: t),
+        },
       ),
     );
   }
-
-  Widget _body(BuildContext context, AppState app) {
-    switch (page) {
-      case InfoPage.qabul:
-        return _QabulBody(app);
-      case InfoPage.jadval:
-        return _JadvalBody(app);
-      case InfoPage.bolimlar:
-        return _BolimlarBody(app);
-      case InfoPage.xizmatlar:
-        return _XizmatlarBody(app);
-      case InfoPage.faq:
-        return _FaqBody(app);
-      case InfoPage.contact:
-        return _ContactBody(app);
-    }
-  }
 }
 
-// ── Umumiy karta konteyner ──────────────────────────────────────────
-class _Panel extends StatelessWidget {
-  final Widget child;
-  final EdgeInsets padding;
-  const _Panel({required this.child, this.padding = const EdgeInsets.all(16)});
-  @override
-  Widget build(BuildContext context) => Card(child: Padding(padding: padding, child: child));
-}
-
-// ── Qabul tartibi ───────────────────────────────────────────────────
+// ════════════════════════════════════════════════════════════════════
+// Qabul tartibi — bosqichlar + hujjatlar + qonuniy eslatma
+// ════════════════════════════════════════════════════════════════════
 class _QabulBody extends StatelessWidget {
-  final AppState app;
-  const _QabulBody(this.app);
+  final Lang lang;
+  final Tr t;
+  const _QabulBody({required this.lang, required this.t});
 
   @override
   Widget build(BuildContext context) {
-    final t = app.t;
-    final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
-    final steps = AppData.qabulSteps[lang]!;
-    final docs = AppData.qabulDocs[lang]!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final steps = InfoData.qabulSteps[lang]!;
+    final docs = InfoData.qabulDocs[lang]!;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
-        SectionLabel(t.stepsTitle, icon: Icons.route_outlined),
-        _Panel(
-          child: Column(
-            children: List.generate(steps.length, (i) {
-              return Padding(
-                padding: EdgeInsets.only(bottom: i == steps.length - 1 ? 0 : 16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-                      child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+        // ── Bosqichlar: gradientli raqamli doiralar ──
+        FadeSlideIn(child: SectionLabel(t.stepsTitle, icon: Icons.list_alt)),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 60),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: [
+                  for (var i = 0; i < steps.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: _personalAccent,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _personalAccent.first.withValues(alpha: 0.35),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Text('${i + 1}',
+                              style: const TextStyle(
+                                  color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 7),
+                            child: Text(steps[i],
+                                style: const TextStyle(fontSize: 14, height: 1.45)),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(steps[i], style: const TextStyle(fontSize: 14.5, height: 1.35)),
-                      ),
-                    ),
                   ],
-                ),
-              );
-            }),
+                ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 20),
-        SectionLabel(t.docsTitle, icon: Icons.description_outlined),
-        _Panel(
-          child: Column(
-            children: docs.map((d) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.check_circle_outline, size: 20, color: scheme.primary),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(d, style: const TextStyle(fontSize: 14, height: 1.35))),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
+        const SizedBox(height: 22),
+
+        // ── Kerakli hujjatlar ──
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 140),
+          child: SectionLabel(t.docsTitle, icon: Icons.folder_outlined),
         ),
-      ],
-    );
-  }
-}
-
-// ── Jadval ──────────────────────────────────────────────────────────
-class _JadvalBody extends StatelessWidget {
-  final AppState app;
-  const _JadvalBody(this.app);
-
-  @override
-  Widget build(BuildContext context) {
-    final t = app.t;
-    final lang = app.lang;
-    final scheme = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SectionLabel(t.workHoursTitle, icon: Icons.access_time),
-        _Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Column(
-            children: AppData.workRows[lang]!.map((row) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 11),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(row[0], style: const TextStyle(fontSize: 14))),
-                    Text(row[1], style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: scheme.primary)),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const SizedBox(height: 20),
-        SectionLabel(t.receptionTitle, icon: Icons.event_available_outlined),
-        _Panel(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            children: AppData.jadval[lang]!.map((row) {
-              return Container(
-                margin: const EdgeInsets.symmetric(vertical: 5),
-                padding: const EdgeInsets.all(12),
+        ...docs.indexed.map((e) {
+          final (i, doc) = e;
+          return FadeSlideIn(
+            delay: Duration(milliseconds: 180 + 50 * i),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Icon(Icons.description_outlined, size: 21, color: scheme.primary),
+                    const SizedBox(width: 12),
                     Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(row[0], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 2),
-                          Text(row[1], style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
-                        ],
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(row[2], style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: scheme.primary)),
+                      child: Text(doc, style: const TextStyle(fontSize: 14, height: 1.45)),
                     ),
                   ],
                 ),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
-    );
-  }
-}
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 14),
 
-// ── Bo'limlar ───────────────────────────────────────────────────────
-class _BolimlarBody extends StatelessWidget {
-  final AppState app;
-  const _BolimlarBody(this.app);
-
-  @override
-  Widget build(BuildContext context) {
-    final lang = app.lang;
-    final t = app.t;
-    final scheme = Theme.of(context).colorScheme;
-
-    return Column(
-      children: AppData.bolimlar[lang]!.map((row) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _Panel(
+        // ── Qonuniy eslatma (sariq panel) ──
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 420),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF3A2F14) : const Color(0xFFFFF7E6),
+              border: Border.all(color: isDark ? const Color(0xFF5C4A1F) : const Color(0xFFF0DFB4)),
+              borderRadius: BorderRadius.circular(14),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text(row[0], style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(8),
+                    Icon(Icons.gavel_outlined,
+                        size: 19, color: isDark ? const Color(0xFFE7C86B) : const Color(0xFF7A5B12)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        t.lawRef,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                          color: isDark ? const Color(0xFFE7C86B) : const Color(0xFF7A5B12),
+                        ),
                       ),
-                      child: Text('${t.colRoom} ${row[2]}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: scheme.primary)),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                _kv(context, Icons.person_outline, t.colResp, row[1]),
-                const SizedBox(height: 8),
-                _kv(context, Icons.phone_outlined, t.colPhone, row[3]),
+                const SizedBox(height: 10),
+                Text(
+                  t.qabulNote,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    color: isDark ? const Color(0xFFE0D3AE) : const Color(0xFF7A5B12),
+                  ),
+                ),
               ],
             ),
           ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _kv(BuildContext context, IconData icon, String k, String v) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: scheme.onSurface.withValues(alpha: 0.5)),
-        const SizedBox(width: 10),
-        Text('$k:', style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6))),
-        const SizedBox(width: 6),
-        Text(v, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+        ),
       ],
     );
   }
 }
 
-// ── Xizmatlar ───────────────────────────────────────────────────────
-class _XizmatlarBody extends StatelessWidget {
-  final AppState app;
-  const _XizmatlarBody(this.app);
+// ════════════════════════════════════════════════════════════════════
+// Jadval — hub: ish vaqti + 2 ta katta bo'lim tugmasi (info_kiosk kabi)
+// ════════════════════════════════════════════════════════════════════
+class _JadvalHub extends StatelessWidget {
+  final Tr t;
+  const _JadvalHub({required this.t});
 
   @override
   Widget build(BuildContext context) {
-    final lang = app.lang;
-    final scheme = Theme.of(context).colorScheme;
+    final lang = context.watch<AppState>().lang;
 
-    return Column(
-      children: AppData.xizmatlar[lang]!.asMap().entries.map((e) {
-        final row = e.value;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _Panel(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: [
+        // ── Ish vaqti ──
+        FadeSlideIn(child: SectionLabel(t.workHoursTitle, icon: Icons.access_time)),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 60),
+          child: Card(
+            child: Column(
+              children: InfoData.workRows[lang]!.indexed.map((e) {
+                final (i, row) = e;
+                return Column(
+                  children: [
+                    if (i > 0) const Divider(height: 1, indent: 14, endIndent: 14),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(row[0], style: const TextStyle(fontSize: 14))),
+                          Text(row[1],
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // ── Ikki bo'lim tugmasi ──
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 120),
+          child: _SectionButton(
+            icon: Icons.co_present_outlined,
+            title: t.jadvalPersonal,
+            subtitle: t.shaxsiyDesc,
+            accent: _personalAccent,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ShaxsiyQabulScreen()),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 220),
+          child: _SectionButton(
+            icon: Icons.tour_outlined,
+            title: t.jadvalMobile,
+            subtitle: t.chooseOrg,
+            accent: _sayyorAccent,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SayyorQabulScreen()),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Katta bo'lim tugmasi — gradientli ikonka + sarlavha + o'q (info_kiosk kabi).
+class _SectionButton extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Color> accent;
+  final VoidCallback onTap;
+
+  const _SectionButton({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tilt3D(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 62,
+                  height: 62,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: scheme.secondary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: accent,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.first.withValues(alpha: 0.38),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: Icon(Icons.check_rounded, color: scheme.secondary, size: 22),
+                  child: Icon(icon, size: 30, color: Colors.white),
+                ),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                              color: scheme.primary)),
+                      const SizedBox(height: 4),
+                      Text(subtitle,
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.3,
+                              color: scheme.onSurface.withValues(alpha: 0.6))),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: accent.first.withValues(alpha: 0.12),
+                  ),
+                  child: Icon(Icons.arrow_forward_rounded, size: 20, color: accent.first),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Shaxsiy qabul — rahbariyat jadvali
+// ════════════════════════════════════════════════════════════════════
+class ShaxsiyQabulScreen extends StatelessWidget {
+  const ShaxsiyQabulScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<AppState>().t;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t.jadvalPersonal)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            // Kirish matni
+            FadeSlideIn(
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _personalAccent.first.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(t.shaxsiyIntro,
+                    style: const TextStyle(fontSize: 13, height: 1.45)),
+              ),
+            ),
+            const SizedBox(height: 18),
+            ...InfoData.shaxsiyQabul.indexed.map((e) {
+              final (i, o) = e;
+              return FadeSlideIn(
+                delay: Duration(milliseconds: 60 + 40 * i),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Bosh harflar avatari
+                              Container(
+                                width: 42,
+                                height: 42,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: _personalAccent,
+                                  ),
+                                ),
+                                child: Text(
+                                  _initials(o.name),
+                                  style: const TextStyle(
+                                      color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(o.name,
+                                        style: const TextStyle(
+                                            fontSize: 14.5, fontWeight: FontWeight.w800, height: 1.25)),
+                                    const SizedBox(height: 3),
+                                    Text(o.position,
+                                        style: TextStyle(
+                                            fontSize: 12.5,
+                                            height: 1.35,
+                                            color: scheme.onSurface.withValues(alpha: 0.65))),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          const Divider(height: 1),
+                          const SizedBox(height: 10),
+                          _metaRow(context, Icons.event, o.day),
+                          const SizedBox(height: 6),
+                          _metaRow(context, Icons.schedule, o.time),
+                          const SizedBox(height: 6),
+                          _metaRow(context, Icons.call_outlined, o.phone),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+            const SizedBox(height: 6),
+            FadeSlideIn(
+              delay: const Duration(milliseconds: 420),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, size: 19, color: scheme.primary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(t.shaxsiyNote,
+                          style: const TextStyle(fontSize: 12.5, height: 1.45)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static String _initials(String fullName) {
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first.characters.first.toUpperCase();
+    return (parts[0].characters.first + parts[1].characters.first).toUpperCase();
+  }
+
+  Widget _metaRow(BuildContext context, IconData icon, String text) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: scheme.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+      ],
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// Sayyor qabul — tashkilotlar → chiqishlar
+// ════════════════════════════════════════════════════════════════════
+class SayyorQabulScreen extends StatelessWidget {
+  const SayyorQabulScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.watch<AppState>().t;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(t.jadvalMobile)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          children: [
+            FadeSlideIn(child: SectionLabel(t.chooseOrg, icon: Icons.tour_outlined)),
+            ...InfoData.sayyorQabul.indexed.map((e) {
+              final (i, org) = e;
+              return FadeSlideIn(
+                delay: Duration(milliseconds: 40 * i),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _OrgButton(
+                    org: org,
+                    label: '${org.visits.length} ${t.visitsCount}',
+                    onTap: () => _showVisits(context, org, t),
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showVisits(BuildContext context, SayyorOrg org, Tr t) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        final scheme = Theme.of(ctx).colorScheme;
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.6,
+          maxChildSize: 0.9,
+          builder: (_, controller) => ListView(
+            controller: controller,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: _sayyorAccent,
+                      ),
+                    ),
+                    child: Icon(org.icon, size: 24, color: Colors.white),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(org.name,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.2)),
+                        const SizedBox(height: 2),
+                        Text('${org.visits.length} ${t.visitsCount}',
+                            style: TextStyle(
+                                fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ...org.visits.map((v) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.event, size: 18, color: _sayyorAccent.first),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text(v.date,
+                                        style: const TextStyle(
+                                            fontSize: 13.5, fontWeight: FontWeight.w800)),
+                                    const SizedBox(width: 10),
+                                    Text(v.time,
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            color: scheme.onSurface.withValues(alpha: 0.65))),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(v.place, style: const TextStyle(fontSize: 13, height: 1.35)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Sayyor tashkilot tugmasi — gradientli ikonka + nom + chiqishlar soni.
+class _OrgButton extends StatelessWidget {
+  final SayyorOrg org;
+  final String label;
+  final VoidCallback onTap;
+  const _OrgButton({required this.org, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tilt3D(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(15),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: _sayyorAccent,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _sayyorAccent.first.withValues(alpha: 0.30),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Icon(org.icon, size: 26, color: Colors.white),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(row[0], style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(row[1], style: TextStyle(fontSize: 13, height: 1.35, color: scheme.onSurface.withValues(alpha: 0.65))),
+                      Text(org.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.25)),
+                      const SizedBox(height: 3),
+                      Text(label,
+                          style: TextStyle(
+                              fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
                     ],
                   ),
                 ),
+                Icon(Icons.chevron_right, color: scheme.onSurface.withValues(alpha: 0.4)),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// FAQ (akkordeon)
+// ════════════════════════════════════════════════════════════════════
+class _FaqBody extends StatelessWidget {
+  final Lang lang;
+  const _FaqBody({required this.lang});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final items = InfoData.faq[lang]!;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: items.indexed.map((e) {
+        final (i, qa) = e;
+        return FadeSlideIn(
+          delay: Duration(milliseconds: 60 * i),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  leading: Icon(Icons.help_outline, color: scheme.primary),
+                  title: Text(qa[0],
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3)),
+                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(qa[1],
+                          style: TextStyle(
+                              fontSize: 13.5, height: 1.45, color: scheme.onSurface.withValues(alpha: 0.8))),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -315,120 +772,91 @@ class _XizmatlarBody extends StatelessWidget {
   }
 }
 
-// ── FAQ (akkordeon) ─────────────────────────────────────────────────
-class _FaqBody extends StatefulWidget {
-  final AppState app;
-  const _FaqBody(this.app);
-  @override
-  State<_FaqBody> createState() => _FaqBodyState();
-}
-
-class _FaqBodyState extends State<_FaqBody> {
-  int _open = -1;
+// ════════════════════════════════════════════════════════════════════
+// Bog'lanish
+// ════════════════════════════════════════════════════════════════════
+class _ContactBody extends StatelessWidget {
+  final Tr t;
+  const _ContactBody({required this.t});
 
   @override
   Widget build(BuildContext context) {
-    final lang = widget.app.lang;
     final scheme = Theme.of(context).colorScheme;
-    final items = AppData.faq[lang]!;
 
-    return Column(
-      children: List.generate(items.length, (i) {
-        final open = _open == i;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Card(
-            child: Column(
-              children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => setState(() => _open = open ? -1 : i),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(items[i][0], style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700))),
-                        const SizedBox(width: 8),
-                        AnimatedRotation(
-                          turns: open ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 200),
-                          child: Icon(Icons.keyboard_arrow_down, color: scheme.primary),
+    final rows = <(IconData, String, String)>[
+      (Icons.place_outlined, t.addressLabel, AppConfig.address),
+      (Icons.call_outlined, t.phoneLabel2, AppConfig.phone),
+      (Icons.support_agent_outlined, t.trustPhoneLabel, AppConfig.trustPhone),
+      (Icons.mail_outline, t.emailLabel, AppConfig.email),
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      children: [
+        ...rows.indexed.map((e) {
+          final (i, r) = e;
+          final (icon, label, value) = r;
+          return FadeSlideIn(
+            delay: Duration(milliseconds: 60 * i),
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(11),
                         ),
-                      ],
-                    ),
+                        child: Icon(icon, color: scheme.primary, size: 21),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(label,
+                                style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6))),
+                            const SizedBox(height: 2),
+                            Text(value,
+                                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, height: 1.3)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                AnimatedCrossFade(
-                  firstChild: const SizedBox(width: double.infinity),
-                  secondChild: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(items[i][1], style: TextStyle(fontSize: 13.5, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.7))),
-                    ),
-                  ),
-                  crossFadeState: open ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                  duration: const Duration(milliseconds: 200),
+              ),
+            ),
+          );
+        }),
+        const SizedBox(height: 10),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 280),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.schedule_outlined, color: scheme.primary, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('${t.workHoursLabel}: ${InfoData.workRows[Lang.uz]![0][1]}',
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
           ),
-        );
-      }),
-    );
-  }
-}
-
-// ── Bog'lanish ──────────────────────────────────────────────────────
-class _ContactBody extends StatelessWidget {
-  final AppState app;
-  const _ContactBody(this.app);
-
-  @override
-  Widget build(BuildContext context) {
-    final t = app.t;
-    return Column(
-      children: [
-        _row(context, Icons.place_outlined, t.addressLabel, AppConfig.address),
-        _row(context, Icons.phone_outlined, t.phoneLabel2, AppConfig.phone),
-        _row(context, Icons.support_agent_outlined, t.trustPhoneLabel, AppConfig.trustPhone),
-        _row(context, Icons.mail_outline, t.emailLabel, AppConfig.email),
-        _row(context, Icons.access_time, t.workHoursLabel, '09:00 – 18:00'),
-      ],
-    );
-  }
-
-  Widget _row(BuildContext context, IconData icon, String label, String value) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: _Panel(
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: scheme.primary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
-                  const SizedBox(height: 3),
-                  Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
-          ],
         ),
-      ),
+      ],
     );
   }
 }

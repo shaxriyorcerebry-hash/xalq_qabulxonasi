@@ -87,6 +87,43 @@ class Tr {
   String get guestBtn => _p(const ['Mehmon sifatida davom etish', 'Продолжить как гость', 'Continue as guest']);
   String get noAccount => _p(const ["Hisobingiz yo'qmi?", 'Нет аккаунта?', "Don't have an account?"]);
   String get register => _p(const ["Ro'yxatdan o'tish", 'Регистрация', 'Register']);
+  String get haveAccount => _p(const ['Hisobingiz bormi?', 'Есть аккаунт?', 'Have an account?']);
+  String get loginLink => _p(const ['Kirish', 'Войти', 'Sign in']);
+  String get continueBtn => _p(const ['Davom etish', 'Продолжить', 'Continue']);
+
+  // ── OTP (Telegram — TZ §3.4) ────────────────────────────────────
+  String get otpTitle => _p(const ['Tasdiqlash kodi', 'Код подтверждения', 'Verification code']);
+  String otpSubtitle(String target) => _p([
+        '$target raqamiga Telegram orqali yuborilgan 6 raqamli kodni kiriting',
+        'Введите 6-значный код, отправленный в Telegram на $target',
+        'Enter the 6-digit code sent via Telegram to $target',
+      ]);
+  String get otpSent => _p(const ['Kod Telegram orqali yuborildi', 'Код отправлен в Telegram', 'Code sent via Telegram']);
+  String get otpVerify => _p(const ['Tasdiqlash', 'Подтвердить', 'Verify']);
+  String get otpInvalid => _p(const ['6 raqamli kodni kiriting', 'Введите 6-значный код', 'Enter the 6-digit code']);
+  String get otpResend => _p(const ['Kodni qayta yuborish', 'Отправить код повторно', 'Resend code']);
+  String otpResendIn(int s) => _p([
+        '${s}s dan keyin qayta yuborish',
+        'Повторить через $s с',
+        'Resend in ${s}s',
+      ]);
+  String get otpDemoHint => _p(const ['(demo — istalgan 6 raqam)', '(демо — любые 6 цифр)', '(demo — any 6 digits)']);
+
+  // ── Ro'yxatdan o'tish (TZ §3) ───────────────────────────────────
+  String get registerTitle => _p(const ["Ro'yxatdan o'tish", 'Регистрация', 'Registration']);
+  String get registerSubtitle => _p(const [
+        'JSHSHIR va shaxsiy ma\'lumotlaringizni kiriting',
+        'Введите ЖШШИР и личные данные',
+        'Enter your PINFL and personal details',
+      ]);
+  String get fioLabel => _p(const ['F.I.Sh (to\'liq)', 'Ф.И.О (полностью)', 'Full name']);
+  String get fioHint => _p(const ['Familiya Ism Sharif', 'Фамилия Имя Отчество', 'Last First Middle']);
+  String get pinflChecksumInvalid => _p(const [
+        'JSHSHIR noto\'g\'ri (14 raqam, tekshiruvdan o\'tmadi)',
+        'ЖШШИР неверный (14 цифр, не прошёл проверку)',
+        'Invalid PINFL (14 digits, checksum failed)',
+      ]);
+  String get phoneInvalid => _p(const ['Telefon raqamini to\'g\'ri kiriting', 'Введите корректный номер', 'Enter a valid phone number']);
 
   // ── Bottom navigation ───────────────────────────────────────────
   String get navInfo => _p(const ["Ma'lumot", 'Информация', 'Info']);
@@ -129,7 +166,64 @@ class Tr {
   String get stepsTitle => _p(const ['Qabulga yozilish bosqichlari', 'Этапы записи на приём', 'Reception steps']);
   String get docsTitle => _p(const ['Kerakli hujjatlar', 'Необходимые документы', 'Required documents']);
 
+  // ── Qabul tartibi: qonuniy eslatma (info_kiosk'dan) ─────────────
+  String get qabulNote => _p(const [
+        "Quyidagi murojaatlar ko'rib chiqilmaydi:\n"
+            "•  anonim murojaatlar;\n"
+            "•  jismoniy va yuridik shaxslarning vakillari orqali berilgan murojaatlar, ularning vakolatini tasdiqlovchi hujjatlar mavjud bo'lmagan taqdirda;\n"
+            "•  mazkur Qonunda belgilangan boshqa talablarga muvofiq bo'lmagan murojaatlar.\n\n"
+            "Murojaatlar ko'rmay qoldirilganda tegishli xulosa tuziladi, u davlat organining, tashkilotning rahbari yoki ularning vakolat berilgan mansabdor shaxsi tomonidan tasdiqlanadi.",
+        'Не подлежат рассмотрению следующие обращения:\n'
+            '•  анонимные обращения;\n'
+            '•  обращения, поданные через представителей физических и юридических лиц, при отсутствии документов, подтверждающих их полномочия;\n'
+            '•  обращения, не соответствующие иным требованиям, установленным настоящим Законом.\n\n'
+            'При оставлении обращения без рассмотрения составляется соответствующее заключение, которое утверждается руководителем государственного органа, организации либо их уполномоченным должностным лицом.',
+        'The following appeals shall not be considered:\n'
+            '•  anonymous appeals;\n'
+            '•  appeals submitted through representatives where documents confirming their authority are absent;\n'
+            '•  appeals that do not meet other requirements established by this Law.\n\n'
+            'When an appeal is left without consideration, a corresponding conclusion is drawn up and approved by the head of the state body or organisation, or by their authorised official.',
+      ]);
+  String get lawRef => _p(const [
+        "O'zbekiston Respublikasining Qonuni 445-son, 29-modda",
+        'Закон Республики Узбекистан № 445, статья 29',
+        'Law of the Republic of Uzbekistan No. 445, Article 29',
+      ]);
+
   // ── Jadval ──────────────────────────────────────────────────────
+  String get jadvalPersonal => _p(const [
+        'Shaxsiy murojaat qabuli',
+        'Личный приём граждан',
+        'In-person reception',
+      ]);
+  String get jadvalMobile => _p(const ['Sayyor qabul', 'Выездной приём', 'Mobile reception']);
+  String get shaxsiyDesc => _p(const [
+        "Hokim va hokim o'rinbosarlari qabul jadvali",
+        'График приёма хокима и заместителей',
+        'Governor and deputies reception schedule',
+      ]);
+  String get chooseOrg => _p(const [
+        'Tashkilotni tanlang',
+        'Выберите организацию',
+        'Choose an organisation',
+      ]);
+  String get shaxsiyIntro => _p(const [
+        "Toshkent viloyati hokimi va hokim o'rinbosarlari tomonidan Xalq qabulxonasi binosida jismoniy va yuridik shaxslarni qabul qilish jadvali",
+        'График приёма физических и юридических лиц хокимом Ташкентской области и заместителями хокима в здании Народной приёмной',
+        "Schedule of reception of individuals and legal entities by the governor and deputy governors at the People's Reception building",
+      ]);
+  String get shaxsiyNote => _p(const [
+        "Qabullar har haftaning belgilangan kuni va vaqtida o'tkaziladi. Murojaat uchun telefonlar: (71) 230-24-30, (71) 230-24-31.",
+        'Приёмы проводятся каждую неделю в установленные день и время. Телефоны для обращений: (71) 230-24-30, (71) 230-24-31.',
+        'Receptions are held weekly on the designated day and time. Phones for appeals: (71) 230-24-30, (71) 230-24-31.',
+      ]);
+  String get shaxsiyQabulTitle => _p(const [
+        'Shaxsiy qabul (rahbariyat)',
+        'Личный приём (руководство)',
+        'In-person reception (leadership)',
+      ]);
+  String get sayyorQabulTitle => _p(const ['Sayyor qabul', 'Выездной приём', 'Mobile reception']);
+  String get visitsCount => _p(const ['ta chiqish', 'выездов', 'visits']);
   String get workHoursTitle => _p(const ['Ish vaqti', 'Часы работы', 'Working hours']);
   String get receptionTitle => _p(const ['Qabul jadvali', 'График приёма', 'Reception schedule']);
   String get colPosition => _p(const ['Lavozim', 'Должность', 'Position']);
@@ -163,6 +257,42 @@ class Tr {
         "Kechirasiz, bu savolga aniq javobim yo'q. Iltimos, boshqacha so'rang yoki ishonch telefoni 1000 ga qo'ng'iroq qiling.",
         'Извините, у меня нет точного ответа. Переформулируйте вопрос или позвоните на 1000.',
         "Sorry, I don't have a precise answer. Try rephrasing or call the trust line 1000.",
+      ]);
+
+  // ── Ovozli suhbat (Gemini Live) ─────────────────────────────────
+  String get voiceTitle => _p(const ['Ovozli suhbat', 'Голосовой разговор', 'Voice chat']);
+  String get voiceStart => _p(const ['Gapirish', 'Говорить', 'Talk']);
+  String get voiceConnecting => _p(const ['Ulanmoqda…', 'Подключение…', 'Connecting…']);
+  String get voiceListening => _p(const ['Eshityapman…', 'Слушаю…', 'Listening…']);
+  String get voiceSpeaking => _p(const ['Javob beryapti…', 'Отвечает…', 'Speaking…']);
+  String get voiceEnded => _p(const ['Suhbat tugadi', 'Разговор завершён', 'Call ended']);
+  String get voiceEnd => _p(const ['Suhbatni tugatish', 'Завершить разговор', 'End call']);
+  String get voiceError => _p(const ['Xatolik', 'Ошибка', 'Error']);
+  String get voiceRetry => _p(const ['Qayta urinish', 'Повторить', 'Retry']);
+  String get voiceHint => _p(const [
+        "Shunchaki gapiring — men eshitib turibman. Gapingizni tugatganingizda o'zim javob beraman.",
+        'Просто говорите — я слушаю. Отвечу, как только вы закончите.',
+        "Just speak — I'm listening. I'll answer when you finish.",
+      ]);
+  String get voiceTextModeHint => _p(const [
+        "Server hozir matn rejimida (TEXT). Gemini o'z ovozida gapirishi uchun serverda AUDIO rejimi yoqilishi kerak.",
+        'Сервер в текстовом режиме (TEXT). Для голоса Gemini нужно включить режим AUDIO на сервере.',
+        'The server is in TEXT mode. Enable AUDIO mode on the server for Gemini’s own voice.',
+      ]);
+  String get voiceMicDenied => _p(const [
+        'Mikrofonga ruxsat berilmadi. Sozlamalardan ruxsat bering.',
+        'Доступ к микрофону запрещён. Разрешите его в настройках.',
+        'Microphone permission denied. Allow it in settings.',
+      ]);
+  String get voiceUnavailable => _p(const [
+        "Ovozli suhbat hozircha mavjud emas. Iltimos, matnli suhbatdan foydalaning.",
+        'Голосовой разговор сейчас недоступен. Пожалуйста, используйте текстовый чат.',
+        'Voice chat is currently unavailable. Please use the text chat.',
+      ]);
+  String get voiceAuthError => _p(const [
+        "Ovoz sessiyasi ochilmadi (token yaroqsiz). Birozdan so'ng qayta urining.",
+        'Не удалось открыть голосовую сессию (недействительный токен). Повторите позже.',
+        'Could not open the voice session (invalid token). Try again shortly.',
       ]);
 
   // ── Navbat olish (get ticket) ───────────────────────────────────
@@ -265,25 +395,87 @@ class Tr {
         'All your appeals and their status',
       ]);
   String get noMurojaat => _p(const ['Hali murojaat yo\'q', 'Обращений пока нет', 'No appeals yet']);
-  String get mStatusYangi => _p(const ['Yangi', 'Новое', 'New']);
-  String get mStatusJarayonda => _p(const ['Jarayonda', 'В процессе', 'In progress']);
-  String get mStatusKutilmoqda => _p(const ['Tasdiq kutilmoqda', 'Ожидает подтверждения', 'Awaiting confirmation']);
-  String get mStatusBajarildi => _p(const ['Bajarildi', 'Выполнено', 'Completed']);
-  String get mStatusBajarilmadi => _p(const ['Bajarilmadi', 'Не выполнено', 'Not completed']);
-  String get isbotLabel => _p(const ['Mas\'ul javobi (isbot)', 'Ответ ответственного', 'Officer\'s response']);
+
+  // TZ §4.2 — 12 status
+  String get mStNew => _p(const ['Yangi', 'Новое', 'New']);
+  String get mStUnassigned => _p(const ['Biriktirilmagan', 'Не назначено', 'Unassigned']);
+  String get mStAssigned => _p(const ['Biriktirildi', 'Назначено', 'Assigned']);
+  String get mStInReview => _p(const ['Ko\'rib chiqilmoqda', 'На рассмотрении', 'In review']);
+  String get mStInProgress => _p(const ['Jarayonda', 'В процессе', 'In progress']);
+  String get mStPendingInfo => _p(const ['Ma\'lumot kutilmoqda', 'Ожидает информации', 'Awaiting info']);
+  String get mStForwarded => _p(const ['Yo\'naltirildi', 'Перенаправлено', 'Forwarded']);
+  String get mStCompleted => _p(const ['Tasdiq kutilmoqda', 'Ожидает подтверждения', 'Awaiting confirmation']);
+  String get mStClosed => _p(const ['Yopildi', 'Закрыто', 'Closed']);
+  String get mStReopened => _p(const ['Qayta ochildi', 'Возобновлено', 'Reopened']);
+  String get mStRejected => _p(const ['Rad etildi', 'Отклонено', 'Rejected']);
+  String get mStCancelled => _p(const ['Bekor qilindi', 'Отменено', 'Cancelled']);
+
+  // Ustuvorlik
+  String get priorityLabel => _p(const ['Ustuvorlik', 'Приоритет', 'Priority']);
+  String get prNormal => _p(const ['Oddiy', 'Обычный', 'Normal']);
+  String get prUrgent => _p(const ['Shoshilinch', 'Срочный', 'Urgent']);
+  String get prCritical => _p(const ['Juda muhim', 'Критический', 'Critical']);
+
+  // Filtr + belgilar
+  String get filterAll => _p(const ['Hammasi', 'Все', 'All']);
+  String get filterActive => _p(const ['Faol', 'Активные', 'Active']);
+  String get filterClosed => _p(const ['Yopilgan', 'Закрытые', 'Closed']);
+  String get overdue => _p(const ['Muddati o\'tgan', 'Просрочено', 'Overdue']);
+
+  // Tafsilot
+  String get categoryLabel => _p(const ['Kategoriya', 'Категория', 'Category']);
+  String get historyLabel => _p(const ['Holat tarixi', 'История статуса', 'Status history']);
+  String get responseLabel => _p(const ['Mas\'ul javobi', 'Ответ ответственного', 'Officer\'s response']);
+  String get deadlineLabel => _p(const ['Muddat', 'Срок', 'Deadline']);
+  String get submittedLabel => _p(const ['Yuborildi', 'Отправлено', 'Submitted']);
+
+  // Bekor qilish (TZ §5.1)
+  String get cancelAppeal => _p(const ['Murojaatni bekor qilish', 'Отменить обращение', 'Cancel appeal']);
+  String get cancelConfirmTitle => _p(const ['Murojaatni bekor qilasizmi?', 'Отменить обращение?', 'Cancel this appeal?']);
+  String get cancelReasonLabel => _p(const ['Bekor qilish sababi', 'Причина отмены', 'Reason for cancellation']);
+  String get cancelDone => _p(const [
+        'Murojaat bekor qilindi.',
+        'Обращение отменено.',
+        'The appeal was cancelled.',
+      ]);
+
+  // Qo'shimcha ma'lumot (PENDING_INFO)
+  String get provideInfo => _p(const ['Qo\'shimcha ma\'lumot berish', 'Предоставить информацию', 'Provide information']);
+  String get provideInfoHint => _p(const [
+        'Xodim so\'ragan ma\'lumotni kiriting…',
+        'Введите запрошенную информацию…',
+        'Enter the requested information…',
+      ]);
+  String get infoSent => _p(const [
+        'Ma\'lumot yuborildi.',
+        'Информация отправлена.',
+        'Information sent.',
+      ]);
+
+  // Natijani tasdiqlash / rad (TZ §5.2)
   String get confirmQuestion => _p(const [
         'Masalangiz hal qilindimi?',
         'Ваш вопрос решён?',
         'Was your issue resolved?',
       ]);
-  String get confirmDone => _p(const ['Qilindi', 'Решено', 'Resolved']);
-  String get confirmNotDone => _p(const ['Qilinmadi', 'Не решено', 'Not resolved']);
-  String get deadlineLabel => _p(const ['Muddat', 'Срок', 'Deadline']);
-  String get submittedLabel => _p(const ['Yuborildi', 'Отправлено', 'Submitted']);
+  String get confirmDone => _p(const ['Hal etildi', 'Решено', 'Resolved']);
+  String get confirmNotDone => _p(const ['Hal etilmadi', 'Не решено', 'Not resolved']);
+  String get rateTitle => _p(const ['Xizmatni baholang', 'Оцените услугу', 'Rate the service']);
+  String get rateCommentHint => _p(const ['Izoh (ixtiyoriy)', 'Комментарий (необязательно)', 'Comment (optional)']);
+  String get rejectReasonHint => _p(const [
+        'Nega hal etilmadi? (majburiy)',
+        'Почему не решено? (обязательно)',
+        'Why was it not resolved? (required)',
+      ]);
+  String get reopenLimitReached => _p(const [
+        'Qayta ochish limiti (2) tugadi — tuman rahbariga eskalatsiya qilinadi.',
+        'Лимит возобновления (2) исчерпан — эскалация районному руководителю.',
+        'Reopen limit (2) reached — escalated to the district head.',
+      ]);
   String get notDoneSent => _p(const [
-        '"Qilinmadi" belgilandi — murojaat administratorga yuborildi',
-        'Отмечено «Не решено» — обращение направлено администратору',
-        'Marked "Not resolved" — the appeal was sent to an administrator',
+        '"Hal etilmadi" belgilandi — murojaat qayta ochildi.',
+        'Отмечено «Не решено» — обращение возобновлено.',
+        'Marked "Not resolved" — the appeal was reopened.',
       ]);
   String get doneThanks => _p(const [
         'Rahmat! Murojaat yopildi.',
@@ -310,4 +502,107 @@ class Tr {
         'Your appeal was received. The officer will see it at your turn.',
       ]);
   String get drawerAriza => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
+
+  // ── Ariza — TZ §10 oqimi ────────────────────────────────────────
+  String get selectCategory => _p(const ['Kategoriyani tanlang', 'Выберите категорию', 'Select a category']);
+  String get regionLabel => _p(const ['Viloyat', 'Область', 'Region']);
+  String get districtLabel => _p(const ['Tuman / shahar', 'Район / город', 'District / city']);
+  String get mahallaLabel => _p(const ['Mahalla (MFY)', 'Махалля (СГ)', 'Neighborhood']);
+  String get selectHint => _p(const ['Tanlang', 'Выберите', 'Select']);
+  String get subjectLabel => _p(const ['Mavzu', 'Тема', 'Subject']);
+  String get subjectHint => _p(const ['Qisqa sarlavha', 'Краткий заголовок', 'Short title']);
+  String get detailsLabel => _p(const ['Murojaat matni', 'Текст обращения', 'Appeal text']);
+  String get detailsHint => _p(const ['Muammoni batafsil yozing…', 'Опишите проблему подробно…', 'Describe the issue in detail…']);
+  String get attachLabel => _p(const ['Fayl biriktirish', 'Прикрепить файл', 'Attach file']);
+  String get attachAdd => _p(const ['Fayl qo\'shish', 'Добавить файл', 'Add file']);
+  String get attachDemo => _p(const ['(demo — backend keyin ulanadi)', '(демо — бэкенд позже)', '(demo — backend later)']);
+  String get fillAllRequired => _p(const ['Majburiy maydonlarni to\'ldiring', 'Заполните обязательные поля', 'Fill in the required fields']);
+  String get yourAppealNumber => _p(const ['Murojaat raqamingiz', 'Номер вашего обращения', 'Your appeal number']);
+  String get receiptHint => _p(const [
+        'Bu raqam orqali holatni kuzatishingiz mumkin',
+        'По этому номеру вы можете отслеживать статус',
+        'You can track the status by this number',
+      ]);
+
+  // ── Holat tekshirish (TZ §10 — raqam orqali, ro'yxatsiz) ────────
+  String get statusCheckTitle => _p(const ['Holat tekshirish', 'Проверка статуса', 'Check status']);
+  String get statusCheckSubtitle => _p(const [
+        'Murojaat raqami orqali (ro\'yxatdan o\'tmasdan)',
+        'По номеру обращения (без регистрации)',
+        'By appeal number (no registration)',
+      ]);
+  String get statusCheckHint => _p(const ['XQ-2026-000000', 'XQ-2026-000000', 'XQ-2026-000000']);
+  String get statusCheckBtn => _p(const ['Tekshirish', 'Проверить', 'Check']);
+  String get statusCheckNotFound => _p(const [
+        'Bunday raqamli murojaat topilmadi',
+        'Обращение с таким номером не найдено',
+        'No appeal found with this number',
+      ]);
+  String get statusCheckInvalid => _p(const [
+        'Raqamni to\'g\'ri kiriting (XQ-2026-…)',
+        'Введите номер правильно (XQ-2026-…)',
+        'Enter a valid number (XQ-2026-…)',
+      ]);
+  String get drawerStatusCheck => _p(const ['Holat tekshirish', 'Проверка статуса', 'Check status']);
+
+  // ── Deadline sanog'i (ADR-018 — SLA daqiqalarda) ─────────────────
+  String get deadlineTitle => _p(const ['Muddatgacha qoldi', 'До срока осталось', 'Time remaining']);
+  String get overdueTitle => _p(const ['Muddati o\'tgan', 'Срок истёк', 'Overdue']);
+  String get timeLeftLabel => _p(const ['Qoldi', 'Осталось', 'Left']);
+  String get overdueBy => _p(const ['Kechikdi', 'Просрочено', 'Overdue by']);
+  String get unitDay => _p(const ['kun', 'дн', 'd']);
+  String get unitHour => _p(const ['soat', 'ч', 'h']);
+  String get unitMin => _p(const ['daq', 'мин', 'm']);
+  String get unitSec => _p(const ['son', 'сек', 's']);
+
+  // ── Dedup / "+1 tasdiq" (ADR-018) ────────────────────────────────
+  String get dupTitle => _p(const [
+        'Shu muammo allaqachon yuborilgan',
+        'Эта проблема уже отправлена',
+        'This issue was already reported',
+      ]);
+  String get dupBody => _p(const [
+        'Sizning mahallangizda shu turdagi ochiq murojaat bor. Yangi murojaat yaratish o\'rniga uni tasdiqlashingiz mumkin — bu murojaat ustuvorligini oshiradi.',
+        'В вашей махалле есть открытое обращение того же типа. Вместо нового обращения вы можете подтвердить его — это повысит приоритет.',
+        'There is an open appeal of the same type in your mahalla. Instead of creating a new one, you can confirm it — this raises its priority.',
+      ]);
+  String get dupConfirmBtn => _p(const ['+1 Tasdiqlayman', '+1 Подтверждаю', '+1 Confirm']);
+  String get dupCreateAnyway => _p(const [
+        'Baribir yangi yuborish',
+        'Всё равно отправить новое',
+        'Submit new anyway',
+      ]);
+  String get dupConfirmed => _p(const [
+        'Tasdiqingiz qabul qilindi',
+        'Ваше подтверждение принято',
+        'Your confirmation was accepted',
+      ]);
+  String get dupAlready => _p(const [
+        'Siz bu murojaatni allaqachon tasdiqlagansiz',
+        'Вы уже подтвердили это обращение',
+        'You have already confirmed this appeal',
+      ]);
+  String get confirmationsLabel => _p(const ['Tasdiqlar', 'Подтверждения', 'Confirmations']);
+
+  // ── Auth xatolari (ADR-021 — PINFL-only) ─────────────────────────
+  String get networkError => _p(const [
+        'Tarmoq xatosi. Qayta urinib ko\'ring.',
+        'Ошибка сети. Попробуйте ещё раз.',
+        'Network error. Please try again.',
+      ]);
+  String get rateLimited => _p(const [
+        'Juda ko\'p urinish. Biroz kutib qayta urining.',
+        'Слишком много попыток. Подождите немного.',
+        'Too many attempts. Please wait a moment.',
+      ]);
+  String get notRegistered => _p(const [
+        'Bu JSHSHIR ro\'yxatdan o\'tmagan. Avval ro\'yxatdan o\'ting.',
+        'Этот ПИНФЛ не зарегистрирован. Сначала зарегистрируйтесь.',
+        'This PINFL is not registered. Please register first.',
+      ]);
+  String get alreadyRegistered => _p(const [
+        'Bu JSHSHIR allaqachon ro\'yxatda — tizimga kiring.',
+        'Этот ПИНФЛ уже зарегистрирован — войдите.',
+        'This PINFL is already registered — please log in.',
+      ]);
 }

@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../data/app_data.dart';
+import '../../data/info_data.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fx.dart';
 import '../../widgets/status_meta.dart';
 import '../ariza/ariza_screen.dart';
 import '../info/info_pages.dart';
@@ -26,43 +28,52 @@ class DashboardScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        // ── Salom banneri ──
-        FadeSlideIn(
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [scheme.primary, scheme.secondary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+        // ── Salom banneri — jonli gradient + suzuvchi avatar ──
+        Enter3D(
+          child: Tilt3D(
+            maxTilt: 0.03,
+            child: AnimatedGradientBox(
+              colorsA: [scheme.primary, scheme.secondary],
+              colorsB: const [Color(0xFF123B72), Color(0xFF2F6FD0)],
+              period: const Duration(seconds: 6),
               borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('${t.hello},',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14)),
-                      const SizedBox(height: 3),
-                      Text(
-                        app.userName ?? (app.pinfl != null ? 'PINFL ${app.pinfl}' : t.citizen),
-                        style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(AppConfig.orgShort,
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
-                    ],
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${t.hello},',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14)),
+                        const SizedBox(height: 3),
+                        Text(
+                          app.userName ?? (app.pinfl != null ? 'PINFL ${app.pinfl}' : t.citizen),
+                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(AppConfig.orgShort,
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
+                      ],
+                    ),
                   ),
-                ),
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: Colors.white.withValues(alpha: 0.18),
-                  child: const Icon(Icons.person, color: Colors.white, size: 30),
-                ),
-              ],
+                  Floating(
+                    amplitude: 4,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
+                      ),
+                      child: CircleAvatar(
+                        radius: 26,
+                        backgroundColor: Colors.white.withValues(alpha: 0.18),
+                        child: const Icon(Icons.person, color: Colors.white, size: 30),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -105,34 +116,23 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FadeSlideIn(
-                delay: const Duration(milliseconds: 340),
-                child: _ActionTile(
-                  icon: Icons.help_outline,
-                  label: t.drawerFaq,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfoPageScreen(page: InfoPage.faq))),
-                ),
-              ),
-            ),
           ],
         ),
         const SizedBox(height: 22),
 
-        // ── Ma'lumot (qabul tartibi, bo'limlar, xizmatlar) ──
+        // ── Ma'lumot bo'limlari (info_kiosk home'dan, AI'siz) ──
         FadeSlideIn(
-          delay: const Duration(milliseconds: 380),
+          delay: const Duration(milliseconds: 340),
           child: SectionLabel(t.navInfo, icon: Icons.info_outline),
         ),
-        ...[InfoPage.qabul, InfoPage.bolimlar, InfoPage.xizmatlar].indexed.map((entry) {
-          final (i, page) = entry;
-          final c = AppData.cards.firstWhere((c) => c.route == page.name);
-          return FadeSlideIn(
-            delay: Duration(milliseconds: 430 + i * 80),
+        ...InfoData.sections.indexed.map((entry) {
+          final (i, s) = entry;
+          final page = InfoPage.values.firstWhere((p) => p.name == s.id);
+          return Enter3D(
+            delay: Duration(milliseconds: 390 + i * 70),
             child: Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Pressable(
+              child: Tilt3D(
                 child: Card(
                   child: ListTile(
                     leading: Container(
@@ -143,12 +143,14 @@ class DashboardScreen extends StatelessWidget {
                         color: scheme.primary.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(11),
                       ),
-                      child: Icon(c.icon, color: scheme.primary, size: 22),
+                      child: Icon(s.icon, color: scheme.primary, size: 22),
                     ),
-                    title: Text(c.title[lang]!, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                    subtitle: Text(c.desc[lang]!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(s.title[lang]!,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                    subtitle: Text(s.desc[lang]!, maxLines: 2, overflow: TextOverflow.ellipsis),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InfoPageScreen(page: page))),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => InfoPageScreen(page: page))),
                   ),
                 ),
               ),
@@ -232,7 +234,7 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Pressable(
+    return Tilt3D(
       child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(18),

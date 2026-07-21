@@ -32,8 +32,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500)); // AnimatedSwitcher
     await tester.pump(const Duration(milliseconds: 700)); // login kirish animatsiyalari
 
-    // Login sahifasida "Kirish" tugmasi va PINFL maydoni bo'lishi kerak.
-    expect(find.text('Kirish'), findsOneWidget);
+    // Login sahifasida "Davom etish" tugmasi va PINFL maydoni bo'lishi kerak.
+    expect(find.text('Davom etish'), findsOneWidget);
     expect(find.text('PINFL (JSHSHIR)'), findsOneWidget);
 
     // Mehmon sifatida kirsak — shell (dashboard + kreativ bottom bar) chiqadi.

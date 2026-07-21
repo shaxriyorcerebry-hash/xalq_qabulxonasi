@@ -46,3 +46,7 @@ app.*.map.json
 
 # Claude Code (shaxsiy)
 .claude/
+
+# Nested Android build output
+android/build/
+android/**/build/

@@ -11,6 +11,7 @@ import 'info/info_pages.dart';
 import 'murojaat/murojaat_list_screen.dart';
 import 'queue/queue_get_screen.dart';
 import 'queue/queue_status_screen.dart';
+import 'status_check/status_check_screen.dart';
 
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -28,11 +29,13 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = app.t;
+    final scheme = Theme.of(context).colorScheme;
 
     final tabs = [
       DashboardScreen(onGoToTab: _goToTab),
       const QueueGetScreen(),
-      const QueueStatusScreen(),
+      // `active` — QR yorqinligi faqat shu tab ochiq bo'lganda (ADR-020).
+      QueueStatusScreen(active: _index == 2),
       const AiChatScreen(),
     ];
 
@@ -40,17 +43,42 @@ class _HomeShellState extends State<HomeShell> {
       extendBody: true, // suzuvchi bottom bar orqasidan kontent ko'rinsin
       appBar: AppBar(
         automaticallyImplyLeading: false,
+        toolbarHeight: 64,
         titleSpacing: 16,
-        title: const Align(
-          alignment: Alignment.centerLeft,
-          child: LanguageSwitch(compact: true),
+        // Header ajralib tursin: oq/surface fon + yumshoq soya (scaffold foni ochroq).
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        scrolledUnderElevation: 4,
+        shadowColor: Colors.black.withValues(alpha: 0.22),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const BrandLogo(size: 38),
+            const SizedBox(width: 11),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Xalq qabulxonasi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, height: 1.1, letterSpacing: 0.2),
+                  ),
+                  Text(
+                    t.orgFullName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, height: 1.15, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         actions: [
-          IconButton(
-            tooltip: app.isDark ? t.lightMode : t.darkMode,
-            icon: Icon(app.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-            onPressed: app.toggleTheme,
-          ),
           Builder(
             builder: (ctx) => IconButton(
               tooltip: t.menu,
@@ -226,30 +254,62 @@ class _AppDrawer extends StatelessWidget {
                     begin: const Offset(18, 0),
                     child: _tile(context, Icons.edit_note, t.drawerAriza, () => push(const ArizaScreen())),
                   ),
-                  const FadeSlideIn(
-                    delay: Duration(milliseconds: 80),
-                    begin: Offset(18, 0),
-                    child: Divider(indent: 20, endIndent: 20, height: 16),
-                  ),
                   FadeSlideIn(
-                    delay: const Duration(milliseconds: 120),
+                    delay: const Duration(milliseconds: 80),
                     begin: const Offset(18, 0),
-                    child: _tile(context, Icons.schedule_outlined, t.drawerJadval, () => push(const InfoPageScreen(page: InfoPage.jadval))),
+                    child: _tile(context, Icons.travel_explore_outlined, t.drawerStatusCheck, () => push(const StatusCheckScreen())),
+                  ),
+                  const FadeSlideIn(
+                    delay: Duration(milliseconds: 120),
+                    begin: Offset(18, 0),
+                    child: Divider(indent: 20, endIndent: 20, height: 24),
+                  ),
+                  // ── Ma'lumot bo'limlari (info_kiosk home'dan) ──
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 140),
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.assignment_outlined, t.drawerQabul,
+                        () => push(const InfoPageScreen(page: InfoPage.qabul))),
                   ),
                   FadeSlideIn(
                     delay: const Duration(milliseconds: 160),
                     begin: const Offset(18, 0),
-                    child: _tile(context, Icons.help_outline, t.drawerFaq, () => push(const InfoPageScreen(page: InfoPage.faq))),
+                    child: _tile(context, Icons.schedule_outlined, t.drawerJadval,
+                        () => push(const InfoPageScreen(page: InfoPage.jadval))),
+                  ),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 180),
+                    begin: const Offset(18, 0),
+                    child: _tile(context, Icons.help_outline, t.drawerFaq,
+                        () => push(const InfoPageScreen(page: InfoPage.faq))),
                   ),
                   FadeSlideIn(
                     delay: const Duration(milliseconds: 200),
                     begin: const Offset(18, 0),
-                    child: _tile(context, Icons.place_outlined, t.drawerContact, () => push(const InfoPageScreen(page: InfoPage.contact))),
+                    child: _tile(context, Icons.call_outlined, t.drawerContact,
+                        () => push(const InfoPageScreen(page: InfoPage.contact))),
                   ),
                   const FadeSlideIn(
-                    delay: Duration(milliseconds: 240),
+                    delay: Duration(milliseconds: 220),
                     begin: Offset(18, 0),
                     child: Divider(indent: 20, endIndent: 20, height: 24),
+                  ),
+                  // Til almashtirgich (header'dan ko'chirildi)
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 200),
+                    begin: const Offset(18, 0),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                      child: Row(
+                        children: [
+                          Icon(Icons.language, color: scheme.primary, size: 22),
+                          const SizedBox(width: 16),
+                          Text(t.language, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500)),
+                          const Spacer(),
+                          const LanguageSwitch(compact: true),
+                        ],
+                      ),
+                    ),
                   ),
                   FadeSlideIn(
                     delay: const Duration(milliseconds: 280),

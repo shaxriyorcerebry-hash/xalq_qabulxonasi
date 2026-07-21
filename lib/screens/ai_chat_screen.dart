@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../api/ai_api.dart';
 import '../core/app_state.dart';
 import '../data/app_data.dart';
+import '../data/info_data.dart';
 import '../models/models.dart';
 import '../widgets/animations.dart';
+import 'ai_voice_sheet.dart';
 import 'ariza/ariza_screen.dart';
 
 class AiChatScreen extends StatefulWidget {
@@ -63,6 +65,19 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _jump();
   }
 
+  /// Ovozli suhbat — Gemini Live. Yopilgach transkript chatga qo'shiladi,
+  /// shunda foydalanuvchi aytilganlarni keyin ham o'qiy oladi.
+  Future<void> _openVoice() async {
+    final turns = await AiVoiceSheet.show(context);
+    if (!mounted || turns == null || turns.isEmpty) return;
+    setState(() {
+      _messages.addAll(
+        turns.map((v) => ChatMsg(fromUser: v.fromUser, text: v.text)),
+      );
+    });
+    _jump();
+  }
+
   void _jump() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -84,7 +99,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final t = app.t;
     final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
-    final chips = AppData.chips[lang]!;
+    final chips = InfoData.chips[lang]!;
 
     return Column(
       children: [
@@ -158,6 +173,20 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   textInputAction: TextInputAction.send,
                   onSubmitted: _send,
                   decoration: InputDecoration(hintText: t.aiInputHint, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Ovozli suhbat — Gemini o'z ovozi bilan javob beradi.
+              Material(
+                color: scheme.secondary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: _openVoice,
+                  child: Padding(
+                    padding: const EdgeInsets.all(13),
+                    child: Icon(Icons.mic_rounded, color: scheme.secondary, size: 22),
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

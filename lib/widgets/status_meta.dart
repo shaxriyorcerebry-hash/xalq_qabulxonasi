@@ -15,6 +15,7 @@ class StatusMeta {
   static const _amber = Color(0xFFE0A81E);
   static const _grey = Color(0xFF7A8798);
   static const _red = Color(0xFFD24B4B);
+  static const _indigo = Color(0xFF5A56C7);
 
   static StatusMeta ticket(TicketStatus s, Tr t) {
     switch (s) {
@@ -38,15 +39,41 @@ class StatusMeta {
   static StatusMeta murojaat(MurojaatStatus s, Tr t) {
     switch (s) {
       case MurojaatStatus.yangi:
-        return StatusMeta(_blue, t.mStatusYangi, Icons.fiber_new);
+        return StatusMeta(_blue, t.mStNew, Icons.fiber_new);
+      case MurojaatStatus.biriktirilmagan:
+        return StatusMeta(_grey, t.mStUnassigned, Icons.help_outline);
+      case MurojaatStatus.biriktirildi:
+        return StatusMeta(_blue, t.mStAssigned, Icons.assignment_ind_outlined);
+      case MurojaatStatus.korilmoqda:
+        return StatusMeta(_amber, t.mStInReview, Icons.visibility_outlined);
       case MurojaatStatus.jarayonda:
-        return StatusMeta(_amber, t.mStatusJarayonda, Icons.autorenew);
-      case MurojaatStatus.bajarildiKutilmoqda:
-        return StatusMeta(_green, t.mStatusKutilmoqda, Icons.verified_outlined);
+        return StatusMeta(_amber, t.mStInProgress, Icons.autorenew);
+      case MurojaatStatus.malumotKutilmoqda:
+        return StatusMeta(_amber, t.mStPendingInfo, Icons.contact_support_outlined);
+      case MurojaatStatus.yonaltirildi:
+        return StatusMeta(_indigo, t.mStForwarded, Icons.alt_route);
       case MurojaatStatus.bajarildi:
-        return StatusMeta(_green, t.mStatusBajarildi, Icons.check_circle);
-      case MurojaatStatus.bajarilmadi:
-        return StatusMeta(_red, t.mStatusBajarilmadi, Icons.report_gmailerrorred);
+        return StatusMeta(_green, t.mStCompleted, Icons.verified_outlined);
+      case MurojaatStatus.yopildi:
+        return StatusMeta(_grey, t.mStClosed, Icons.check_circle);
+      case MurojaatStatus.qaytaOchildi:
+        return StatusMeta(_red, t.mStReopened, Icons.restart_alt);
+      case MurojaatStatus.radEtildi:
+        return StatusMeta(_red, t.mStRejected, Icons.block);
+      case MurojaatStatus.bekorQilindi:
+        return StatusMeta(_grey, t.mStCancelled, Icons.cancel_outlined);
+    }
+  }
+
+  /// Ustuvorlik rangi + matn.
+  static StatusMeta priority(MurojaatPriority p, Tr t) {
+    switch (p) {
+      case MurojaatPriority.normal:
+        return StatusMeta(_grey, t.prNormal, Icons.remove);
+      case MurojaatPriority.urgent:
+        return StatusMeta(_amber, t.prUrgent, Icons.priority_high);
+      case MurojaatPriority.critical:
+        return StatusMeta(_red, t.prCritical, Icons.warning_amber_rounded);
     }
   }
 }

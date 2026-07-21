@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
+import 'core/session_store.dart';
 import 'core/theme.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/splash_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Saqlangan sessiya/sozlamalarni splashdan oldin o'qiymiz — shunda ilova
+  // to'g'ridan-to'g'ri kerakli ekrandan ochiladi (login "sakramaydi").
+  await SessionStore.init();
+
   runApp(
     ChangeNotifierProvider(
-      create: (_) => AppState(),
+      create: (_) => AppState()..restore(),
       child: const XalqQabulxonasiApp(),
     ),
   );

@@ -44,6 +44,17 @@ dependencies:
   # QR code on the queue ticket.
   qr_flutter: ^4.1.0
 
+  # Sessiyani (profil, til, tema) qurilmada saqlash — ilova yopilsa yo'qolmaydi.
+  shared_preferences: ^2.3.2
+
+  # JWT tokenlar uchun xavfsiz saqlash (Android Keystore / iOS Keychain).
+  flutter_secure_storage: ^9.2.2
+
+  # QR ko'rsatilganda ekran yorqinligini maksimalga ko'tarish (ADR-020).
+  screen_brightness: ^2.1.0
+  record: ^7.1.1
+  flutter_pcm_sound: ^3.3.3
+  web_socket_channel: ^3.0.3
 dev_dependencies:
   flutter_test:
     sdk: flutter

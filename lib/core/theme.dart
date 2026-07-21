@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/fx.dart';
+
 /// Brend ranglari — rasmiy, minimalistik: to'q ko'k + oq.
 class AppColors {
   AppColors._();
@@ -75,13 +77,14 @@ class AppTheme {
       scaffoldBackgroundColor: bg,
       fontFamily: 'Roboto',
       splashFactory: InkSparkle.splashFactory,
-      // Sahifalar orasida silliq fade+surilish — barcha platformada bir xil.
+      // Sahifalar orasida 3D perspektiv o'tish — yangi sahifa chuqurlikdan
+      // ko'tarilib kiradi, eski sahifa yumshoq orqaga cho'kadi (fx.dart).
       pageTransitionsTheme: const PageTransitionsTheme(builders: {
-        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.android: Depth3DPageTransitionsBuilder(),
+        TargetPlatform.iOS: Depth3DPageTransitionsBuilder(),
+        TargetPlatform.windows: Depth3DPageTransitionsBuilder(),
+        TargetPlatform.macOS: Depth3DPageTransitionsBuilder(),
+        TargetPlatform.linux: Depth3DPageTransitionsBuilder(),
       }),
       appBarTheme: AppBarTheme(
         backgroundColor: bg,

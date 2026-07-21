@@ -2,13 +2,43 @@ import 'package:flutter/material.dart';
 
 import '../core/l10n.dart';
 import '../models/models.dart';
+import 'info_data.dart';
+
+/// Murojaat kategoriyasi (TZ — ierarxik, demo uchun tekis ro'yxat).
+class AppCategory {
+  final String id;
+  final Map<Lang, String> name;
+  final IconData icon;
+  /// ADR-018 — muddat **daqiqada** (`sla_days` bekor qilindi). Kommunal
+  /// kategoriyalar soatlarda (gaz 120 daq), boshqalari kunlarda (30 kun = 43200).
+  final int slaMinutes;
+  const AppCategory({required this.id, required this.name, required this.icon, required this.slaMinutes});
+
+  /// Xodim qo'yadigan deadline uchun maksimal chegara (ADR-018 §6).
+  Duration get sla => Duration(minutes: slaMinutes);
+}
+
+/// Tuman + uning mahallalari (demo kaskad).
+class District {
+  final Map<Lang, String> name;
+  final List<String> mahallas;
+  const District({required this.name, required this.mahallas});
+}
+
+/// Viloyat + tumanlar (demo kaskad — TZ §2 hududiy ierarxiya).
+class Region {
+  final Map<Lang, String> name;
+  final List<District> districts;
+  const Region({required this.name, required this.districts});
+}
 
 /// Idoraga xos qiymatlar (tilга bog'liq emas).
 class AppConfig {
   static const String orgShort = 'Xalq qabulxonasi';
+  // Raqamlar `info_kiosk` bilan bir xil (bitta idora).
   static const String address = 'Nurafshon shahri, Toshkent viloyati';
-  static const String phone = '(70) 100-00-00';
-  static const String trustPhone = '1000';
+  static const String phone = '(71) 230-24-30';
+  static const String trustPhone = '(71) 230-24-31';
   static const String email = 'info@xalqqabulxona.uz';
   static const String logoAsset = 'assets/images/xalq_qabulxona_icon.png';
 }
@@ -17,244 +47,48 @@ class AppConfig {
 class AppData {
   AppData._();
 
-  // ── Info-home kartalari ───────────────────────────────────────────
-  static const List<InfoCard> cards = [
-    InfoCard(
-      route: 'qabul',
-      icon: Icons.assignment_turned_in_outlined,
-      title: {Lang.uz: 'Qabul tartibi', Lang.ru: 'Порядок приёма', Lang.en: 'Reception'},
-      desc: {
-        Lang.uz: 'Qanday yozilish va kerakli hujjatlar',
-        Lang.ru: 'Как записаться и какие документы',
-        Lang.en: 'How to register and documents',
-      },
-    ),
-    InfoCard(
-      route: 'jadval',
-      icon: Icons.schedule_outlined,
-      title: {Lang.uz: 'Ish vaqti', Lang.ru: 'Часы работы', Lang.en: 'Schedule'},
-      desc: {
-        Lang.uz: 'Ish vaqti va qabul jadvali',
-        Lang.ru: 'Часы работы и график приёма',
-        Lang.en: 'Working hours and reception',
-      },
-    ),
-    InfoCard(
-      route: 'bolimlar',
-      icon: Icons.apartment_outlined,
-      title: {Lang.uz: "Bo'limlar", Lang.ru: 'Отделы', Lang.en: 'Departments'},
-      desc: {
-        Lang.uz: "Bo'limlar, mas'ullar va xonalar",
-        Lang.ru: 'Отделы, ответственные и кабинеты',
-        Lang.en: 'Departments, staff and rooms',
-      },
-    ),
-    InfoCard(
-      route: 'xizmatlar',
-      icon: Icons.workspaces_outline,
-      title: {Lang.uz: 'Xizmatlar', Lang.ru: 'Услуги', Lang.en: 'Services'},
-      desc: {
-        Lang.uz: "Ko'rsatiladigan xizmatlar ro'yxati",
-        Lang.ru: 'Список предоставляемых услуг',
-        Lang.en: 'List of provided services',
-      },
-    ),
-    InfoCard(
-      route: 'faq',
-      icon: Icons.help_outline,
-      title: {Lang.uz: 'Savol-javob', Lang.ru: 'Вопрос-ответ', Lang.en: 'FAQ'},
-      desc: {
-        Lang.uz: 'Ko\'p beriladigan savollar',
-        Lang.ru: 'Часто задаваемые вопросы',
-        Lang.en: 'Frequently asked questions',
-      },
-    ),
-    InfoCard(
-      route: 'contact',
-      icon: Icons.place_outlined,
-      title: {Lang.uz: "Bog'lanish", Lang.ru: 'Контакты', Lang.en: 'Contact'},
-      desc: {
-        Lang.uz: 'Manzil, telefon va ishonch telefoni',
-        Lang.ru: 'Адрес, телефон и телефон доверия',
-        Lang.en: 'Address, phone and trust line',
-      },
-    ),
+  // ── Murojaat kategoriyalari (TZ §10 — demo) ───────────────────────
+  static const List<AppCategory> categories = [
+    // Kommunal (shoshilinch) — soatlarda; qolganlari kunlarda (kun × 1440).
+    AppCategory(id: 'utilities', icon: Icons.lightbulb_outline, slaMinutes: 120, name: {Lang.uz: 'Suv, gaz, elektr', Lang.ru: 'Вода, газ, электричество', Lang.en: 'Water, gas, electricity'}),
+    AppCategory(id: 'amenities', icon: Icons.park_outlined, slaMinutes: 21600, name: {Lang.uz: 'Obodonlashtirish', Lang.ru: 'Благоустройство', Lang.en: 'Amenities'}),
+    AppCategory(id: 'housing', icon: Icons.home_work_outlined, slaMinutes: 21600, name: {Lang.uz: 'Uy-joy va kommunal', Lang.ru: 'Жильё и ЖКХ', Lang.en: 'Housing & utilities'}),
+    AppCategory(id: 'land', icon: Icons.terrain_outlined, slaMinutes: 43200, name: {Lang.uz: 'Yer va qurilish', Lang.ru: 'Земля и строительство', Lang.en: 'Land & construction'}),
+    AppCategory(id: 'social', icon: Icons.volunteer_activism_outlined, slaMinutes: 21600, name: {Lang.uz: 'Ijtimoiy himoya', Lang.ru: 'Соцзащита', Lang.en: 'Social protection'}),
+    AppCategory(id: 'labor', icon: Icons.work_outline, slaMinutes: 21600, name: {Lang.uz: 'Mehnat huquqlari', Lang.ru: 'Трудовые права', Lang.en: 'Labor rights'}),
+    AppCategory(id: 'health', icon: Icons.local_hospital_outlined, slaMinutes: 14400, name: {Lang.uz: 'Sog\'liqni saqlash', Lang.ru: 'Здравоохранение', Lang.en: 'Healthcare'}),
+    AppCategory(id: 'education', icon: Icons.school_outlined, slaMinutes: 14400, name: {Lang.uz: 'Ta\'lim', Lang.ru: 'Образование', Lang.en: 'Education'}),
+    AppCategory(id: 'info', icon: Icons.help_outline, slaMinutes: 7200, name: {Lang.uz: 'Ma\'lumot so\'rovi', Lang.ru: 'Запрос информации', Lang.en: 'Information request'}),
+    AppCategory(id: 'other', icon: Icons.more_horiz, slaMinutes: 21600, name: {Lang.uz: 'Boshqa', Lang.ru: 'Другое', Lang.en: 'Other'}),
   ];
 
-  // ── Qabul bosqichlari ─────────────────────────────────────────────
-  static const Map<Lang, List<String>> qabulSteps = {
-    Lang.uz: [
-      'Onlayn yoki kioskda navbat raqamini oling',
-      'Kerakli hujjatlarni tayyorlang',
-      'Belgilangan vaqtda kelib navbatingizni kuting',
-      'Chaqirilganda ko\'rsatilgan xonaga kiring',
-    ],
-    Lang.ru: [
-      'Возьмите талон онлайн или в киоске',
-      'Подготовьте необходимые документы',
-      'Придите в назначенное время и ожидайте',
-      'При вызове пройдите в указанный кабинет',
-    ],
-    Lang.en: [
-      'Get a ticket online or at the kiosk',
-      'Prepare the required documents',
-      'Arrive on time and wait for your turn',
-      'When called, go to the indicated room',
-    ],
-  };
-
-  static const Map<Lang, List<String>> qabulDocs = {
-    Lang.uz: [
-      'Shaxsni tasdiqlovchi hujjat (pasport / ID-karta)',
-      'Murojaat (ariza) matni — yozma yoki og\'zaki',
-      'Mavzuга oid qo\'shimcha hujjatlar (mavjud bo\'lsa)',
-      'Ishonchnoma (vakil orqali murojaat qilinsa)',
-    ],
-    Lang.ru: [
-      'Документ, удостоверяющий личность (паспорт / ID)',
-      'Текст обращения (заявление) — письменно или устно',
-      'Дополнительные документы по теме (при наличии)',
-      'Доверенность (при обращении через представителя)',
-    ],
-    Lang.en: [
-      'Identity document (passport / ID card)',
-      'Text of the appeal — written or oral',
-      'Additional related documents (if any)',
-      'Power of attorney (if via a representative)',
-    ],
-  };
-
-  // ── Ish vaqti [label, value] ──────────────────────────────────────
-  static const Map<Lang, List<List<String>>> workRows = {
-    Lang.uz: [
-      ['Dushanba – Juma', '09:00 – 18:00'],
-      ['Tushlik tanaffusi', '13:00 – 14:00'],
-      ['Shanba', '09:00 – 13:00'],
-      ['Yakshanba', 'Dam olish kuni'],
-    ],
-    Lang.ru: [
-      ['Понедельник – Пятница', '09:00 – 18:00'],
-      ['Обеденный перерыв', '13:00 – 14:00'],
-      ['Суббота', '09:00 – 13:00'],
-      ['Воскресенье', 'Выходной'],
-    ],
-    Lang.en: [
-      ['Monday – Friday', '09:00 – 18:00'],
-      ['Lunch break', '13:00 – 14:00'],
-      ['Saturday', '09:00 – 13:00'],
-      ['Sunday', 'Day off'],
-    ],
-  };
-
-  // ── Qabul jadvali [lavozim, kun, soat] ────────────────────────────
-  static const Map<Lang, List<List<String>>> jadval = {
-    Lang.uz: [
-      ['Rahbar', 'Dushanba', '10:00 – 12:00'],
-      ["O'rinbosar", 'Chorshanba', '14:00 – 16:00'],
-      ["Bo'lim boshlig'i", 'Payshanba', '09:00 – 11:00'],
-      ['Yuridik maslahatchi', 'Juma', '15:00 – 17:00'],
-    ],
-    Lang.ru: [
-      ['Руководитель', 'Понедельник', '10:00 – 12:00'],
-      ['Заместитель', 'Среда', '14:00 – 16:00'],
-      ['Начальник отдела', 'Четверг', '09:00 – 11:00'],
-      ['Юрисконсульт', 'Пятница', '15:00 – 17:00'],
-    ],
-    Lang.en: [
-      ['Head', 'Monday', '10:00 – 12:00'],
-      ['Deputy', 'Wednesday', '14:00 – 16:00'],
-      ['Department head', 'Thursday', '09:00 – 11:00'],
-      ['Legal advisor', 'Friday', '15:00 – 17:00'],
-    ],
-  };
-
-  // ── Bo'limlar [nom, mas'ul, xona, tel] ────────────────────────────
-  static const Map<Lang, List<List<String>>> bolimlar = {
-    Lang.uz: [
-      ['Murojaatlarni qabul qilish', 'A. Karimov', '101', '(70) 200-00-01'],
-      ['Yuridik masalalar', 'D. Rahimova', '102', '(70) 200-00-02'],
-      ['Ijtimoiy himoya', 'S. Yusupov', '103', '(70) 200-00-03'],
-      ['Uy-joy kommunal', 'N. Tosheva', '104', '(70) 200-00-04'],
-      ['Nazorat va monitoring', 'B. Aliyev', '105', '(70) 200-00-05'],
-    ],
-    Lang.ru: [
-      ['Приём обращений', 'А. Каримов', '101', '(70) 200-00-01'],
-      ['Юридические вопросы', 'Д. Рахимова', '102', '(70) 200-00-02'],
-      ['Социальная защита', 'С. Юсупов', '103', '(70) 200-00-03'],
-      ['ЖКХ', 'Н. Тошева', '104', '(70) 200-00-04'],
-      ['Контроль и мониторинг', 'Б. Алиев', '105', '(70) 200-00-05'],
-    ],
-    Lang.en: [
-      ['Appeals reception', 'A. Karimov', '101', '(70) 200-00-01'],
-      ['Legal affairs', 'D. Rahimova', '102', '(70) 200-00-02'],
-      ['Social protection', 'S. Yusupov', '103', '(70) 200-00-03'],
-      ['Housing & utilities', 'N. Tosheva', '104', '(70) 200-00-04'],
-      ['Control & monitoring', 'B. Aliyev', '105', '(70) 200-00-05'],
-    ],
-  };
-
-  // ── Xizmatlar [sarlavha, tavsif] ──────────────────────────────────
-  static const Map<Lang, List<List<String>>> xizmatlar = {
-    Lang.uz: [
-      ['Yozma murojaatlarni qabul', 'Ariza, shikoyat va takliflarni ro\'yxatga olish'],
-      ['Og\'zaki qabul', 'Fuqarolarni shaxsan qabul qilish'],
-      ['Yuridik maslahat', 'Bepul huquqiy maslahat berish'],
-      ['Murojaat holatini tekshirish', 'Berilgan murojaat qaysi bosqichda ekanini bilish'],
-      ['Hujjatlarni rasmiylashtirish', 'Kerakli ma\'lumotnoma va hujjatlar'],
-      ['Ishonch telefoni', 'Kunduzi va tunda qabul qilinadigan qo\'ng\'iroqlar'],
-    ],
-    Lang.ru: [
-      ['Приём письменных обращений', 'Регистрация заявлений, жалоб и предложений'],
-      ['Устный приём', 'Личный приём граждан'],
-      ['Юридическая консультация', 'Бесплатная правовая помощь'],
-      ['Проверка статуса обращения', 'Узнать, на каком этапе обращение'],
-      ['Оформление документов', 'Необходимые справки и документы'],
-      ['Телефон доверия', 'Приём звонков днём и ночью'],
-    ],
-    Lang.en: [
-      ['Written appeals reception', 'Registration of applications and complaints'],
-      ['In-person reception', 'Personal reception of citizens'],
-      ['Legal consultation', 'Free legal assistance'],
-      ['Appeal status check', 'Find out the stage of your appeal'],
-      ['Document processing', 'Required certificates and documents'],
-      ['Trust line', 'Calls accepted day and night'],
-    ],
-  };
-
-  // ── FAQ [savol, javob] ────────────────────────────────────────────
-  static const Map<Lang, List<List<String>>> faq = {
-    Lang.uz: [
-      ['Qabulga qanday yozilaman?', 'Onlayn ilova yoki zaldagi kiosk orqali navbat raqami olasiz. Belgilangan vaqtda keling.'],
-      ['Qanday hujjatlar kerak?', 'Shaxsni tasdiqlovchi hujjat va murojaat matni. Qo\'shimcha hujjatlar mavzuга bog\'liq.'],
-      ['Xizmatlar pullikmi?', 'Yo\'q, barcha xizmatlar mutlaqo bepul ko\'rsatiladi.'],
-      ['Murojaat qancha vaqtda ko\'riladi?', 'Odatda 15 ish kuni ichida. Murakkab masalalar uzaytirilishi mumkin.'],
-      ['Murojaatimni onlayn kuzata olamanmi?', 'Ha, "Navbat holati" bo\'limida talon raqamingiz orqali jonli kuzatasiz.'],
-      ['Vakil orqali murojaat qilsa bo\'ladimi?', 'Ha, notarial tasdiqlangan ishonchnoma bilan vakil murojaat qilishi mumkin.'],
-    ],
-    Lang.ru: [
-      ['Как записаться на приём?', 'Возьмите талон через приложение или киоск в зале. Приходите в назначенное время.'],
-      ['Какие документы нужны?', 'Документ, удостоверяющий личность, и текст обращения. Прочее — по теме.'],
-      ['Услуги платные?', 'Нет, все услуги предоставляются абсолютно бесплатно.'],
-      ['Сколько рассматривается обращение?', 'Обычно в течение 15 рабочих дней. Сложные вопросы могут быть продлены.'],
-      ['Можно ли отслеживать онлайн?', 'Да, в разделе «Статус очереди» по номеру талона в реальном времени.'],
-      ['Можно через представителя?', 'Да, с нотариально заверенной доверенностью.'],
-    ],
-    Lang.en: [
-      ['How do I register?', 'Get a ticket via the app or the kiosk in the hall. Arrive on time.'],
-      ['What documents are needed?', 'An identity document and the text of your appeal. Others depend on the topic.'],
-      ['Are the services paid?', 'No, all services are provided completely free of charge.'],
-      ['How long is an appeal reviewed?', 'Usually within 15 working days. Complex cases may be extended.'],
-      ['Can I track it online?', 'Yes, in the "Queue status" section by your ticket number, live.'],
-      ['Can a representative apply?', 'Yes, with a notarized power of attorney.'],
-    ],
-  };
-
-  // ── AI tayyor savollar ────────────────────────────────────────────
-  static const Map<Lang, List<String>> chips = {
-    Lang.uz: ['Qabulga qanday yozilaman?', 'Qanday hujjatlar kerak?', 'Ish vaqti qanday?', 'Xizmatlar bepulmi?'],
-    Lang.ru: ['Как записаться?', 'Какие документы нужны?', 'Часы работы?', 'Услуги бесплатны?'],
-    Lang.en: ['How do I register?', 'What documents are needed?', 'Working hours?', 'Are services free?'],
-  };
+  // ── Hududlar kaskadi (TZ §2 — demo) ───────────────────────────────
+  static const List<Region> regions = [
+    Region(
+      name: {Lang.uz: 'Toshkent viloyati', Lang.ru: 'Ташкентская область', Lang.en: 'Tashkent region'},
+      districts: [
+        District(name: {Lang.uz: 'Nurafshon shahri', Lang.ru: 'г. Нурафшон', Lang.en: 'Nurafshon city'}, mahallas: ['Istiqbol MFY', 'Bunyodkor MFY', 'Navbahor MFY']),
+        District(name: {Lang.uz: 'Chirchiq shahri', Lang.ru: 'г. Чирчик', Lang.en: 'Chirchiq city'}, mahallas: ['Yangihayot MFY', 'Sohil MFY', 'Do\'stlik MFY']),
+        District(name: {Lang.uz: 'Zangiota tumani', Lang.ru: 'Зангиатинский район', Lang.en: 'Zangiota district'}, mahallas: ['Eshonguzar MFY', 'Nazarbek MFY', 'Turkiston MFY']),
+        District(name: {Lang.uz: 'Qibray tumani', Lang.ru: 'Кибрайский район', Lang.en: 'Qibray district'}, mahallas: ['Salar MFY', 'Yalangoch MFY', 'Gulbahor MFY']),
+      ],
+    ),
+    Region(
+      name: {Lang.uz: 'Toshkent shahri', Lang.ru: 'г. Ташкент', Lang.en: 'Tashkent city'},
+      districts: [
+        District(name: {Lang.uz: 'Chilonzor tumani', Lang.ru: 'Чиланзарский район', Lang.en: 'Chilonzor district'}, mahallas: ['Chilonzor MFY', 'Guliston MFY', 'Novza MFY']),
+        District(name: {Lang.uz: 'Yunusobod tumani', Lang.ru: 'Юнусабадский район', Lang.en: 'Yunusobod district'}, mahallas: ['Bodomzor MFY', 'Minor MFY', 'Amir Temur MFY']),
+        District(name: {Lang.uz: 'Mirobod tumani', Lang.ru: 'Мирабадский район', Lang.en: 'Mirobod district'}, mahallas: ['Tinchlik MFY', 'Salar MFY', 'Oybek MFY']),
+      ],
+    ),
+    Region(
+      name: {Lang.uz: 'Samarqand viloyati', Lang.ru: 'Самаркандская область', Lang.en: 'Samarkand region'},
+      districts: [
+        District(name: {Lang.uz: 'Samarqand shahri', Lang.ru: 'г. Самарканд', Lang.en: 'Samarkand city'}, mahallas: ['Registon MFY', 'Bibixonim MFY', 'Sug\'diyona MFY']),
+        District(name: {Lang.uz: 'Urgut tumani', Lang.ru: 'Ургутский район', Lang.en: 'Urgut district'}, mahallas: ['Bog\'ishamol MFY', 'Chorbog\' MFY', 'Yangiobod MFY']),
+      ],
+    ),
+  ];
 
   // ── Navbat yo'nalishlari (GET /kiosk/directions uchun demo fallback) ─
   static const List<Direction> directions = [
@@ -301,12 +135,16 @@ class AppData {
     );
   }
 
-  // ── Murojaatlar (ADR-011 — hali API yo'q, mock) ───────────────────
+  // ── Murojaatlar (ADR-011 / TZ §4 — hali API yo'q, mock) ───────────
   static List<Murojaat> demoMurojaatlar() {
     final now = DateTime.now();
+    DateTime ago(int days) => now.subtract(Duration(days: days));
+
     return [
+      // 1) Bajarildi — fuqaro tasdig'i kutilmoqda (COMPLETED)
       Murojaat(
         id: 'M-1042',
+        number: 'XQ-2026-001042',
         title: const {
           Lang.uz: 'Uy-joy subsidiyasi masalasi',
           Lang.ru: 'Вопрос жилищной субсидии',
@@ -317,18 +155,28 @@ class AppData {
           Lang.ru: 'Спросил, какие документы нужны для оформления субсидии.',
           Lang.en: 'Asked which documents are needed to apply for the subsidy.',
         },
-        directionName: 'Uy-joy kommunal',
-        createdAt: now.subtract(const Duration(days: 6)),
-        status: MurojaatStatus.bajarildiKutilmoqda,
-        isbot: const {
-          Lang.uz: 'Ma\'lumotnoma tayyorlandi va sizga SMS orqali yuborildi. 102-xonaga murojaat qiling.',
-          Lang.ru: 'Справка подготовлена и отправлена вам по SMS. Обратитесь в кабинет 102.',
-          Lang.en: 'The certificate was prepared and sent to you via SMS. Visit room 102.',
+        category: const {Lang.uz: 'Uy-joy va kommunal', Lang.ru: 'Жильё и ЖКХ', Lang.en: 'Housing & utilities'},
+        directionName: 'Uy-joy kommunal bo\'limi',
+        priority: MurojaatPriority.normal,
+        createdAt: ago(6),
+        status: MurojaatStatus.bajarildi,
+        response: const {
+          Lang.uz: 'Ma\'lumotnoma tayyorlandi va sizga yuborildi. 102-xonaga murojaat qiling.',
+          Lang.ru: 'Справка подготовлена и отправлена вам. Обратитесь в кабинет 102.',
+          Lang.en: 'The certificate was prepared and sent to you. Visit room 102.',
         },
-        deadline: now.subtract(const Duration(days: 1)),
+        deadline: now.add(const Duration(days: 2)),
+        history: [
+          StatusEvent(status: MurojaatStatus.yangi, at: ago(6)),
+          StatusEvent(status: MurojaatStatus.biriktirildi, at: ago(6)),
+          StatusEvent(status: MurojaatStatus.jarayonda, at: ago(4)),
+          StatusEvent(status: MurojaatStatus.bajarildi, at: ago(1)),
+        ],
       ),
+      // 2) Jarayonda (IN_PROGRESS) — bekor qilib bo'lmaydi
       Murojaat(
         id: 'M-1039',
+        number: 'XQ-2026-001039',
         title: const {
           Lang.uz: 'Ish haqi kechikishi',
           Lang.ru: 'Задержка заработной платы',
@@ -339,30 +187,78 @@ class AppData {
           Lang.ru: 'Зарплата не выплачивается уже 2 месяца.',
           Lang.en: 'Salary has not been paid for 2 months.',
         },
-        directionName: 'Yuridik masalalar',
-        createdAt: now.subtract(const Duration(days: 3)),
+        category: const {Lang.uz: 'Mehnat huquqlari', Lang.ru: 'Трудовые права', Lang.en: 'Labor rights'},
+        directionName: 'Yuridik masalalar bo\'limi',
+        priority: MurojaatPriority.urgent,
+        createdAt: ago(3),
         status: MurojaatStatus.jarayonda,
         deadline: now.add(const Duration(days: 9)),
+        history: [
+          StatusEvent(status: MurojaatStatus.yangi, at: ago(3)),
+          StatusEvent(status: MurojaatStatus.biriktirildi, at: ago(3)),
+          StatusEvent(status: MurojaatStatus.korilmoqda, at: ago(2)),
+          StatusEvent(status: MurojaatStatus.jarayonda, at: ago(1)),
+        ],
       ),
+      // 3) Ma'lumot kutilmoqda (PENDING_INFO) — fuqarodan javob so'ralgan
       Murojaat(
         id: 'M-1051',
+        number: 'XQ-2026-001051',
         title: const {
-          Lang.uz: 'Ariza holati haqida',
-          Lang.ru: 'О статусе заявления',
-          Lang.en: 'Application status',
+          Lang.uz: 'Yer uchastkasi masalasi',
+          Lang.ru: 'Вопрос земельного участка',
+          Lang.en: 'Land plot question',
         },
         body: const {
-          Lang.uz: 'Bergan arizam qaysi bosqichda ekanini bilmoqchiman.',
-          Lang.ru: 'Хочу узнать, на каком этапе моё заявление.',
-          Lang.en: 'I want to know the stage of my application.',
+          Lang.uz: 'Tomorqa yeri chegaralari bo\'yicha nizo.',
+          Lang.ru: 'Спор по границам приусадебного участка.',
+          Lang.en: 'Dispute over the boundaries of the plot.',
         },
-        directionName: 'Murojaatlarni qabul',
-        createdAt: now.subtract(const Duration(hours: 20)),
+        category: const {Lang.uz: 'Yer va qurilish', Lang.ru: 'Земля и строительство', Lang.en: 'Land & construction'},
+        directionName: 'Yer resurslari bo\'limi',
+        priority: MurojaatPriority.normal,
+        createdAt: ago(2),
+        status: MurojaatStatus.malumotKutilmoqda,
+        response: const {
+          Lang.uz: 'Kadastr hujjati nusxasini biriktiring.',
+          Lang.ru: 'Приложите копию кадастрового документа.',
+          Lang.en: 'Please attach a copy of the cadastral document.',
+        },
+        deadline: now.add(const Duration(days: 12)),
+        history: [
+          StatusEvent(status: MurojaatStatus.yangi, at: ago(2)),
+          StatusEvent(status: MurojaatStatus.biriktirildi, at: ago(2)),
+          StatusEvent(status: MurojaatStatus.malumotKutilmoqda, at: ago(1)),
+        ],
+      ),
+      // 4) Yangi (NEW) — endigina yuborilgan
+      Murojaat(
+        id: 'M-1055',
+        number: 'XQ-2026-001055',
+        title: const {
+          Lang.uz: 'Ko\'chada yoritish yo\'q',
+          Lang.ru: 'Нет освещения на улице',
+          Lang.en: 'No street lighting',
+        },
+        body: const {
+          Lang.uz: 'Mahalladagi ko\'cha chiroqlari 2 haftadan beri ishlamayapti.',
+          Lang.ru: 'Уличные фонари в махалле не работают уже 2 недели.',
+          Lang.en: 'Street lamps in the neighborhood have not worked for 2 weeks.',
+        },
+        category: const {Lang.uz: 'Obodonlashtirish', Lang.ru: 'Благоустройство', Lang.en: 'Amenities'},
+        directionName: 'Murojaatlarni qabul bo\'limi',
+        priority: MurojaatPriority.normal,
+        createdAt: now.subtract(const Duration(hours: 6)),
         status: MurojaatStatus.yangi,
         deadline: now.add(const Duration(days: 14)),
+        history: [
+          StatusEvent(status: MurojaatStatus.yangi, at: now.subtract(const Duration(hours: 6))),
+        ],
       ),
+      // 5) Yopildi (CLOSED) — fuqaro tasdiqlab, baho bergan
       Murojaat(
         id: 'M-1020',
+        number: 'XQ-2026-001020',
         title: const {
           Lang.uz: 'Ijtimoiy nafaqa',
           Lang.ru: 'Социальное пособие',
@@ -373,10 +269,25 @@ class AppData {
           Lang.ru: 'Обращение по назначению пособия.',
           Lang.en: 'Appeal regarding allowance assignment.',
         },
-        directionName: 'Ijtimoiy himoya',
-        createdAt: now.subtract(const Duration(days: 20)),
-        status: MurojaatStatus.bajarildi,
-        deadline: now.subtract(const Duration(days: 10)),
+        category: const {Lang.uz: 'Ijtimoiy himoya', Lang.ru: 'Соцзащита', Lang.en: 'Social protection'},
+        directionName: 'Ijtimoiy himoya bo\'limi',
+        priority: MurojaatPriority.normal,
+        createdAt: ago(20),
+        status: MurojaatStatus.yopildi,
+        response: const {
+          Lang.uz: 'Nafaqa tayinlandi, keyingi oydan boshlab to\'lanadi.',
+          Lang.ru: 'Пособие назначено, выплата со следующего месяца.',
+          Lang.en: 'The allowance was assigned, payable from next month.',
+        },
+        deadline: ago(6),
+        rating: 5,
+        history: [
+          StatusEvent(status: MurojaatStatus.yangi, at: ago(20)),
+          StatusEvent(status: MurojaatStatus.biriktirildi, at: ago(19)),
+          StatusEvent(status: MurojaatStatus.jarayonda, at: ago(15)),
+          StatusEvent(status: MurojaatStatus.bajarildi, at: ago(9)),
+          StatusEvent(status: MurojaatStatus.yopildi, at: ago(7)),
+        ],
       ),
     ];
   }
@@ -409,10 +320,10 @@ class AiResponder {
       }
     }
 
-    for (final f in AppData.faq[lang]!) {
+    for (final f in InfoData.faq[lang]!) {
       consider('${f[0]} ${f[1]}', f[1]);
     }
-    for (final s in AppData.xizmatlar[lang]!) {
+    for (final s in InfoData.xizmatlar[lang]!) {
       consider('${s[0]} ${s[1]}', '${s[0]} — ${s[1]}.');
     }
 

@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
+import '../../core/qr_brightness.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
@@ -67,12 +68,14 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
     if (!mounted) return;
     setState(() => _submitting = false);
     app.setTicket(ticket);
+    // ADR-020 — chek QR ko'rsatilar ekan yorqinlik maksimal, yopilganda qaytadi.
+    QrBrightness.boost();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _TicketSheet(ticket: ticket),
-    );
+    ).whenComplete(QrBrightness.restore);
   }
 
   @override
@@ -285,7 +288,8 @@ class _TicketSheet extends StatelessWidget {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
                       child: QrImageView(
-                        data: ticket.qrUrl ?? ticket.qrToken ?? ticket.number,
+                        // ADR-020: QR ichida XOM TOKEN (havola emas).
+                        data: ticket.qrToken ?? ticket.number,
                         size: 128,
                         padding: EdgeInsets.zero,
                       ),

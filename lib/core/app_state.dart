@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../api/api_client.dart';
+import '../api/auth_api.dart';
 import 'l10n.dart';
+import 'session_store.dart';
 import '../models/models.dart';
 
 /// Ilova bo'ylab yagona holat: til, tema, autentifikatsiya va olingan talon.
-/// Dizayn bosqichi — backend yo'q, hammasi xotirada.
+///
+/// Sessiya (token/profil) va sozlamalar (til/tema) `SessionStore` orqali
+/// qurilmada saqlanadi — ilova yopilib ochilganda tiklanadi.
 class AppState extends ChangeNotifier {
   Lang _lang = Lang.uz;
   ThemeMode _themeMode = ThemeMode.light;
   bool _authed = false;
   String? _userName;
   String? _pinfl;
+  String? _token;
 
   /// AI suhbat sessiyasi (notify shart emas — chat ekrani o'zi boshqaradi).
   String? aiSessionId;
@@ -29,30 +35,51 @@ class AppState extends ChangeNotifier {
   bool get isAuthed => _authed;
   String? get userName => _userName;
   String? get pinfl => _pinfl;
+  String? get token => _token;
+
+  /// Mehmon — tokeni yo'q, murojaat tarixi ko'rsatilmaydi.
+  bool get isGuest => _authed && _token == null && _pinfl == null;
   Ticket? get myTicket => _myTicket;
+
+  /// Saqlangan sessiya/sozlamalarni tiklaydi (`main()` da splashdan oldin).
+  void restore() {
+    _lang = SessionStore.lang ?? _lang;
+    final dark = SessionStore.isDark;
+    if (dark != null) _themeMode = dark ? ThemeMode.dark : ThemeMode.light;
+
+    _token = SessionStore.token;
+    _pinfl = SessionStore.pinfl;
+    _userName = SessionStore.userName;
+    _authed = _token != null || _pinfl != null || SessionStore.isGuest;
+
+    if (_token != null) ApiClient.instance.setToken(_token);
+    notifyListeners();
+  }
 
   void setLang(Lang lang) {
     if (_lang == lang) return;
     _lang = lang;
+    SessionStore.saveLang(lang);
     notifyListeners();
   }
 
-  void toggleTheme() {
-    _themeMode = isDark ? ThemeMode.light : ThemeMode.dark;
-    notifyListeners();
-  }
+  void toggleTheme() => setDark(!isDark);
 
   void setDark(bool value) {
     _themeMode = value ? ThemeMode.dark : ThemeMode.light;
+    SessionStore.saveDark(value);
     notifyListeners();
   }
 
-  /// Dizayn rejimi — har qanday kirish muvaffaqiyatli.
-  /// BACKEND: PINFL register/login endpointi tayyor bo'lganda shu yerда ulanadi (ADR-010).
-  void login({String? pinfl, String? name}) {
+  /// Login/registratsiya muvaffaqiyatli tugagach chaqiriladi (ADR-021 —
+  /// `/auth/login|register` javobidagi token jufti shu yerga uzatiladi).
+  void login({String? pinfl, String? name, String? token, String? refreshToken}) {
     _authed = true;
     _pinfl = pinfl;
     _userName = name;
+    _token = token;
+    ApiClient.instance.setToken(token);
+    SessionStore.saveSession(token: token, refreshToken: refreshToken, pinfl: pinfl, name: name);
     notifyListeners();
   }
 
@@ -60,15 +87,23 @@ class AppState extends ChangeNotifier {
     _authed = true;
     _userName = null;
     _pinfl = null;
+    _token = null;
+    ApiClient.instance.setToken(null);
+    SessionStore.saveGuest();
     notifyListeners();
   }
 
   void logout() {
+    // Backend sessiyasini ham yopamiz (xato bo'lsa ham lokal chiqamiz).
+    AuthApi().logout();
     _authed = false;
     _userName = null;
     _pinfl = null;
+    _token = null;
     aiSessionId = null;
     _myTicket = null;
+    ApiClient.instance.setToken(null);
+    SessionStore.clearSession();
     notifyListeners();
   }
 

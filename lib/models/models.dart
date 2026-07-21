@@ -1,15 +1,4 @@
-import 'package:flutter/material.dart';
-
 import '../core/l10n.dart';
-
-// ── Info-home kartasi ───────────────────────────────────────────────
-class InfoCard {
-  final String route;
-  final IconData icon;
-  final Map<Lang, String> title;
-  final Map<Lang, String> desc;
-  const InfoCard({required this.route, required this.icon, required this.title, required this.desc});
-}
 
 // ── Navbat yo'nalishi (GET /kiosk/directions) ───────────────────────
 class Direction {
@@ -197,38 +186,245 @@ class ChatMsg {
   const ChatMsg({required this.fromUser, required this.text, this.answer});
 }
 
-// ── Murojaat (ADR-011 — hali API yo'q, mock) ────────────────────────
-enum MurojaatStatus { yangi, jarayonda, bajarildiKutilmoqda, bajarildi, bajarilmadi }
+// ── Murojaat (ADR-011 / TZ §4 — 12 status, hali API yo'q, mock) ─────
+
+/// TZ §4.2 — murojaatning 12 holati (backend state machine kodlari izohda).
+enum MurojaatStatus {
+  yangi, // NEW
+  biriktirilmagan, // UNASSIGNED
+  biriktirildi, // ASSIGNED
+  korilmoqda, // IN_REVIEW
+  jarayonda, // IN_PROGRESS
+  malumotKutilmoqda, // PENDING_INFO
+  yonaltirildi, // FORWARDED
+  bajarildi, // COMPLETED (fuqaro tasdig'i kutilmoqda)
+  yopildi, // CLOSED
+  qaytaOchildi, // REOPENED
+  radEtildi, // REJECTED
+  bekorQilindi, // CANCELLED
+}
+
+/// Murojaat ustuvorligi (TZ — normal/urgent/critical).
+enum MurojaatPriority { normal, urgent, critical }
+
+/// Backend status kodi (`NEW`, `IN_PROGRESS`…) → enum. Noma'lum kod
+/// xavfsiz `yangi` ga tushadi (yangi backend qiymatida ilova yiqilmasin).
+MurojaatStatus murojaatStatusFromApi(String? s) {
+  switch (s?.toUpperCase()) {
+    case 'UNASSIGNED':
+      return MurojaatStatus.biriktirilmagan;
+    case 'ASSIGNED':
+      return MurojaatStatus.biriktirildi;
+    case 'IN_REVIEW':
+      return MurojaatStatus.korilmoqda;
+    case 'IN_PROGRESS':
+      return MurojaatStatus.jarayonda;
+    case 'PENDING_INFO':
+      return MurojaatStatus.malumotKutilmoqda;
+    case 'FORWARDED':
+      return MurojaatStatus.yonaltirildi;
+    case 'COMPLETED':
+      return MurojaatStatus.bajarildi;
+    case 'CLOSED':
+      return MurojaatStatus.yopildi;
+    case 'REOPENED':
+      return MurojaatStatus.qaytaOchildi;
+    case 'REJECTED':
+      return MurojaatStatus.radEtildi;
+    case 'CANCELLED':
+      return MurojaatStatus.bekorQilindi;
+    case 'NEW':
+    default:
+      return MurojaatStatus.yangi;
+  }
+}
+
+/// Fuqaro bekor qila oladigan holatlar (TZ §5.1 — IN_PROGRESS'da mumkin emas).
+const Set<MurojaatStatus> cancellableStatuses = {
+  MurojaatStatus.yangi,
+  MurojaatStatus.biriktirilmagan,
+  MurojaatStatus.biriktirildi,
+  MurojaatStatus.korilmoqda,
+  MurojaatStatus.malumotKutilmoqda,
+};
+
+/// Status tarixidagi bitta o'zgarish (TZ §5 — holat tarixi).
+class StatusEvent {
+  final MurojaatStatus status;
+  final DateTime at;
+  final Map<Lang, String>? note;
+  const StatusEvent({required this.status, required this.at, this.note});
+}
 
 class Murojaat {
-  final String id;
+  final String id; // ichki id
+  final String number; // XQ-2026-NNNNNN (ko'rsatiladi)
   final Map<Lang, String> title;
   final Map<Lang, String> body;
-  final String directionName;
+  final Map<Lang, String> category; // TZ kategoriya
+  final String directionName; // tashkilot / yo'nalish
+  final MurojaatPriority priority;
   final DateTime createdAt;
   final MurojaatStatus status;
-  final Map<Lang, String>? isbot; // mas'ul isboti (bajarildi_kutilmoqda holatida)
+  final Map<Lang, String>? response; // mas'ul rasmiy javobi (COMPLETED)
   final DateTime? deadline;
+  final List<StatusEvent> history; // holat tarixi (eng eski → yangi)
+  final int? rating; // 1-5 (yopilganda)
+  final int reopenCount; // qayta ochish soni (TZ limit 2)
+  final int confirmations; // ADR-018 — "+1 tasdiq" bergan fuqarolar soni
 
   const Murojaat({
     required this.id,
+    required this.number,
     required this.title,
     required this.body,
+    required this.category,
     required this.directionName,
+    this.priority = MurojaatPriority.normal,
     required this.createdAt,
     required this.status,
-    this.isbot,
+    this.response,
     this.deadline,
+    this.history = const [],
+    this.rating,
+    this.reopenCount = 0,
+    this.confirmations = 0,
   });
 
-  Murojaat copyWith({MurojaatStatus? status}) => Murojaat(
+  bool get canCancel => cancellableStatuses.contains(status);
+  bool get needsInfo => status == MurojaatStatus.malumotKutilmoqda;
+  bool get awaitingConfirm => status == MurojaatStatus.bajarildi;
+
+  /// Murojaat hali ishlanmoqdami (deadline sanog'i shunda ko'rsatiladi).
+  bool get isOpen =>
+      status != MurojaatStatus.yopildi &&
+      status != MurojaatStatus.radEtildi &&
+      status != MurojaatStatus.bekorQilindi;
+
+  /// ADR-018 — deadline'gacha qolgan vaqt. Manfiy bo'lsa muddat o'tgan.
+  /// Kommunal SLA daqiqalarda bo'lgani uchun soat/daqiqa aniqligi muhim.
+  Duration? get timeLeft => deadline?.difference(DateTime.now());
+
+  /// TZ §4.2 — OVERDUE alohida holat emas, hisoblanadigan bayroq.
+  bool get isOverdue =>
+      deadline != null &&
+      DateTime.now().isAfter(deadline!) &&
+      status != MurojaatStatus.bajarildi &&
+      status != MurojaatStatus.yopildi &&
+      status != MurojaatStatus.radEtildi &&
+      status != MurojaatStatus.bekorQilindi;
+
+  /// Backend JSON'idan (GET /applications/mine · /{id}). Matnlar backend'dan
+  /// bitta tilda keladi — uchala til kalitiga bir xil qiymat qo'yiladi.
+  factory Murojaat.fromApi(Map<String, dynamic> j) {
+    Map<Lang, String> l(String s) => {for (final lang in Lang.values) lang: s};
+    return Murojaat(
+      id: '${j['id']}',
+      number: '${j['number'] ?? ''}',
+      title: l('${j['title'] ?? ''}'),
+      body: l('${j['body'] ?? ''}'),
+      category: l('${j['category_name'] ?? j['category'] ?? ''}'),
+      directionName: '${j['organization_name'] ?? j['organization'] ?? ''}',
+      priority: MurojaatPriority.values.asNameMap()[j['priority']] ?? MurojaatPriority.normal,
+      createdAt: DateTime.tryParse('${j['created_at']}')?.toLocal() ?? DateTime.now(),
+      status: murojaatStatusFromApi(j['status'] as String?),
+      response: j['response_text'] != null ? l('${j['response_text']}') : null,
+      deadline: DateTime.tryParse('${j['deadline']}')?.toLocal(),
+      history: ((j['history'] as List?) ?? [])
+          .whereType<Map>()
+          .map((h) => StatusEvent(
+                status: murojaatStatusFromApi(h['status'] as String?),
+                at: DateTime.tryParse('${h['at'] ?? h['created_at']}')?.toLocal() ?? DateTime.now(),
+                note: h['note'] != null ? l('${h['note']}') : null,
+              ))
+          .toList(),
+      rating: j['rating'] as int?,
+      reopenCount: (j['reopen_count'] ?? 0) as int,
+      confirmations: (j['confirmations'] ?? 0) as int,
+    );
+  }
+
+  Murojaat copyWith({
+    MurojaatStatus? status,
+    List<StatusEvent>? history,
+    int? rating,
+    int? reopenCount,
+    int? confirmations,
+  }) =>
+      Murojaat(
         id: id,
+        number: number,
         title: title,
         body: body,
+        category: category,
         directionName: directionName,
+        priority: priority,
         createdAt: createdAt,
         status: status ?? this.status,
-        isbot: isbot,
+        response: response,
         deadline: deadline,
+        history: history ?? this.history,
+        rating: rating ?? this.rating,
+        reopenCount: reopenCount ?? this.reopenCount,
+        confirmations: confirmations ?? this.confirmations,
+      );
+}
+
+/// `POST /avatar/voice-token` javobi — Gemini Live'ga to'g'ridan-to'g'ri
+/// ulanish uchun qisqa muddatli (≈30 daq, 1 martalik) token va sessiya sozlamalari.
+///
+/// `modality` serverdan boshqariladi (ADR: `GEMINI_LIVE_MODALITY`):
+///   • `AUDIO` — Gemini o'z ovozida gapiradi (ilova shuni kutadi);
+///   • `TEXT`  — Gemini matn qaytaradi, ovozni backend TTS (`muxlisa`) beradi.
+/// Ilova `modality`ga qarab ishlaydi — server tomondan almashtirilsa kod o'zgarmaydi.
+class VoiceToken {
+  final String token;
+  final DateTime? expireTime;
+  final String model;
+  final String voice;
+  final String language;
+  final String modality;
+  final String tts;
+
+  const VoiceToken({
+    required this.token,
+    required this.model,
+    this.expireTime,
+    this.voice = 'Aoede',
+    this.language = 'auto',
+    this.modality = 'AUDIO',
+    this.tts = '',
+  });
+
+  /// Gemini o'z ovozi bilan gapiradimi.
+  bool get isAudio => modality.toUpperCase() == 'AUDIO';
+
+  /// `speechConfig` uchun yaroqli ovoz nomi. Backend `voice: "auto"` (yoki bo'sh)
+  /// yuborsa Gemini `1007 — No matching speaker voice` bilan ulanishni yopadi;
+  /// shu holatда haqiqiy ovozga tushamiz (himoya — token ovozni qulflamagan bo'lsa).
+  String get effectiveVoice {
+    final v = voice.trim();
+    if (v.isEmpty || v.toLowerCase() == 'auto') return 'Aoede';
+    return v;
+  }
+
+  /// `language: "auto"` — Gemini tilni o'zi aniqlaydi, `languageCode` yuborilmaydi.
+  String? get languageCode {
+    final l = language.trim();
+    if (l.isEmpty || l.toLowerCase() == 'auto') return null;
+    return l;
+  }
+
+  bool get isExpired =>
+      expireTime != null && DateTime.now().toUtc().isAfter(expireTime!);
+
+  factory VoiceToken.fromJson(Map<String, dynamic> j) => VoiceToken(
+        token: '${j['token'] ?? ''}',
+        expireTime: DateTime.tryParse('${j['expire_time'] ?? ''}')?.toUtc(),
+        model: '${j['model'] ?? 'models/gemini-3.1-flash-live-preview'}',
+        voice: '${j['voice'] ?? 'Aoede'}',
+        language: '${j['language'] ?? 'auto'}',
+        modality: '${j['modality'] ?? 'AUDIO'}',
+        tts: '${j['tts'] ?? ''}',
       );
 }

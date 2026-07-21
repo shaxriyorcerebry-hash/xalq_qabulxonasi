@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
 import '../../core/config.dart';
+import '../../core/qr_brightness.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
@@ -13,7 +15,10 @@ import '../../widgets/common.dart';
 import '../../widgets/status_meta.dart';
 
 class QueueStatusScreen extends StatefulWidget {
-  const QueueStatusScreen({super.key});
+  /// Tab hozir ekranda ko'rinyaptimi (HomeShell beradi) — QR yorqinligi
+  /// faqat shu tab ochiq bo'lganda ko'tariladi (ADR-020).
+  final bool active;
+  const QueueStatusScreen({super.key, this.active = false});
 
   @override
   State<QueueStatusScreen> createState() => _QueueStatusScreenState();
@@ -38,7 +43,33 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _pulse.dispose();
+    QrBrightness.restore();
     super.dispose();
+  }
+
+  /// ADR-020 — tab faol va talon QR ko'rinayotganda yorqinlik maksimal.
+  void _syncBrightness() {
+    final ticket = context.read<AppState>().myTicket;
+    final showQr = widget.active &&
+        ticket != null &&
+        ticket.status != TicketStatus.completed &&
+        ticket.status != TicketStatus.cancelled &&
+        ticket.status != TicketStatus.skipped;
+    if (showQr) {
+      QrBrightness.boost();
+    } else {
+      QrBrightness.restore();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant QueueStatusScreen old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncBrightness();
+      });
+    }
   }
 
   /// Polling'ni (qayta) ishga tushiradi — takrorlanmasligi uchun avval bekor qilinadi.
@@ -238,6 +269,50 @@ class _TicketCard extends StatelessWidget {
               _cell(context, Icons.schedule, t.estimatedTime, ticket.estimatedWaitMinutes != null ? '~ ${ticket.estimatedWaitMinutes} ${t.waitMinutes}' : '—'),
             ],
           ),
+          // Talon QR — chek yo'qolsa ham telefonda ko'rsatiladi. Mas'ul xodim
+          // shu QR orqali fuqaroni identifikatsiya qiladi (ADR-019).
+          // Talon yakunlangan/bekor qilingan bo'lsa keraksiz — yashiriladi.
+          if (ticket.status != TicketStatus.completed &&
+              ticket.status != TicketStatus.cancelled &&
+              ticket.status != TicketStatus.skipped) ...[
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: [
+                  // QR doim oq fonda — dark rejimda ham skanerlanadi.
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: QrImageView(
+                      // ADR-020: QR ichida XOM TOKEN (havola emas) — eshik
+                      // kioski skaneri to'g'ridan-to'g'ri tokenni o'qiydi.
+                      data: ticket.qrToken ?? ticket.number,
+                      size: 132,
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Text(
+                      t.qrHint,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11.5, height: 1.3, color: scheme.onSurface.withValues(alpha: 0.6)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (active) ...[
             const SizedBox(height: 16),
             Row(

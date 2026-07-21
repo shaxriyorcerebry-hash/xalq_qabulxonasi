@@ -1,0 +1,433 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_pcm_sound/flutter_pcm_sound.dart';
+// `record` ham `IosAudioCategory` e'lon qiladi — bizga flutter_pcm_sound'niki kerak.
+import 'package:record/record.dart' hide IosAudioCategory;
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../api/voice_api.dart';
+import '../models/models.dart';
+
+/// Ovozli suhbat holati — UI shunga qarab orb/tugmalarni chizadi.
+enum VoiceState { idle, connecting, listening, speaking, error }
+
+/// Xato turi — UI uni foydalanuvchi tiliga o'giradi (`error` — texnik tafsilot).
+enum VoiceErrorKind {
+  /// Umumiy/noma'lum uzilish.
+  generic,
+
+  /// Mikrofonga ruxsat yo'q.
+  micDenied,
+
+  /// Ovoz xizmati ishlamayapti — masalan backend token'da `voice: "auto"`
+  /// yuborgan va Gemini `1007 — No matching speaker voice` bilan yopgan.
+  unavailable,
+
+  /// Token yaroqsiz/eskirgan (`1008`).
+  auth,
+}
+
+/// Suhbatning bir gapi (transkript) — kim aytgani bilan.
+class VoiceTurn {
+  final bool fromUser;
+  final String text;
+  const VoiceTurn({required this.fromUser, required this.text});
+}
+
+/// Gemini Live bilan real-time ovozli suhbat.
+///
+/// Oqim:
+///   mikrofon (PCM16 16 kHz) → WebSocket `realtimeInput`
+///   ← `serverContent.modelTurn` (PCM16 24 kHz) → dinamik
+///
+/// Gapirish navbatini server VAD hal qiladi — "push to talk" kerak emas,
+/// foydalanuvchi gapirsa Gemini o'zi to'xtaydi (`interrupted`).
+///
+/// Kalit ilovada saqlanmaydi: har sessiya uchun backend'dan ephemeral
+/// token olinadi (`VoiceApi`).
+class GeminiLiveService extends ChangeNotifier {
+  GeminiLiveService({VoiceApi? api}) : _api = api ?? VoiceApi();
+
+  final VoiceApi _api;
+
+  static const _wsHost = 'generativelanguage.googleapis.com';
+  /// Ephemeral token (`auth_tokens/…`) faqat *Constrained* RPC metodi bilan
+  /// ishlaydi — oddiy `BidiGenerateContent` 401 qaytaradi.
+  static const _wsPath =
+      '/ws/google.ai.generativelanguage.v1alpha.GenerativeService'
+      '.BidiGenerateContentConstrained';
+
+  /// Gemini Live kirish/chiqish formatlari — qat'iy belgilangan:
+  /// kirish 16 kHz, chiqish 24 kHz, ikkalasi ham PCM16 mono.
+  static const _micSampleRate = 16000;
+  static const _playSampleRate = 24000;
+
+  /// Feed callback shu qiymatdan pastga tushganda chaqiriladi (≈0.33 s).
+  static const _feedThreshold = 8000;
+
+  WebSocketChannel? _ws;
+  StreamSubscription<dynamic>? _wsSub;
+  StreamSubscription<Uint8List>? _micSub;
+  AudioRecorder? _recorder;
+  bool _playerReady = false;
+  bool _closing = false;
+
+  /// O'ynatilishi kutayotgan namunalar (int16).
+  final List<int> _playQueue = [];
+
+  VoiceState _state = VoiceState.idle;
+  VoiceState get state => _state;
+
+  String? _error;
+  String? get error => _error;
+
+  VoiceErrorKind _errorKind = VoiceErrorKind.generic;
+  VoiceErrorKind get errorKind => _errorKind;
+
+  /// Joriy (hali tugallanmagan) transkriptlar.
+  String _userPartial = '';
+  String _aiPartial = '';
+  String get userPartial => _userPartial;
+  String get aiPartial => _aiPartial;
+
+  final List<VoiceTurn> _turns = [];
+  List<VoiceTurn> get turns => List.unmodifiable(_turns);
+
+  /// `TEXT` rejimida server javobi matn bo'ladi — UI ogohlantirish ko'rsatadi.
+  VoiceToken? _token;
+  VoiceToken? get token => _token;
+  bool get isTextModality => _token != null && !_token!.isAudio;
+
+  bool get isActive => _state != VoiceState.idle && _state != VoiceState.error;
+
+  void _setState(VoiceState s) {
+    if (_state == s) return;
+    _state = s;
+    notifyListeners();
+  }
+
+  void _fail(String message, {VoiceErrorKind kind = VoiceErrorKind.generic}) {
+    _error = message;
+    _errorKind = kind;
+    _setState(VoiceState.error);
+    unawaited(stop(keepError: true));
+  }
+
+  // ── Sessiya ──────────────────────────────────────────────────────
+
+  /// Mikrofon ruxsati → token → WebSocket → setup → mikrofon oqimi.
+  Future<void> start({String? systemInstruction}) async {
+    if (isActive) return;
+    _error = null;
+    _closing = false;
+    _userPartial = '';
+    _aiPartial = '';
+    _setState(VoiceState.connecting);
+
+    final recorder = AudioRecorder();
+    _recorder = recorder;
+    if (!await recorder.hasPermission()) {
+      _fail('Mikrofonga ruxsat berilmadi', kind: VoiceErrorKind.micDenied);
+      return;
+    }
+
+    final VoiceToken tok;
+    try {
+      tok = await _api.fetchToken();
+    } catch (e) {
+      _fail(e is Exception ? '$e'.replaceFirst('ApiException', 'Server') : '$e');
+      return;
+    }
+    _token = tok;
+
+    try {
+      await _openSocket(tok, systemInstruction: systemInstruction);
+      await _startPlayer();
+      await _startMic(recorder);
+    } catch (e) {
+      _fail('Ulanib bo\'lmadi: $e');
+      return;
+    }
+    if (_state == VoiceState.connecting) _setState(VoiceState.listening);
+  }
+
+  Future<void> _openSocket(VoiceToken tok, {String? systemInstruction}) async {
+    // Ephemeral token `access_token` query parametri sifatida yuboriladi —
+    // mobil WebSocket'da custom header ishonchli emas.
+    // DIQQAT: `Uri(queryParameters: …)` tokendagi `/` ni `%2F` ga aylantiradi
+    // va server ulanishni darhol yopadi. Token xom holda ketishi shart.
+    final uri = Uri.parse('wss://$_wsHost$_wsPath?access_token=${tok.token}');
+    final ws = WebSocketChannel.connect(uri);
+    _ws = ws;
+    await ws.ready;
+
+    _wsSub = ws.stream.listen(
+      _onMessage,
+      onError: (Object e) {
+        if (!_closing) _fail('Aloqa uzildi: $e');
+      },
+      onDone: () {
+        if (_closing) return;
+        // Yopilish sababi diagnostika uchun muhim.
+        final code = ws.closeCode;
+        final reason = ws.closeReason ?? '';
+        final detail = 'Sessiya yopildi'
+            '${code != null ? ' ($code)' : ''}'
+            '${reason.isNotEmpty ? ': $reason' : ''}';
+
+        // 1007 + "voice" → backend token'da `voice: "auto"` (yoki noto'g'ri ovoz);
+        // Gemini ulanishni darhol yopadi. Ovoz xizmati vaqtincha ishlamayapti.
+        final lower = reason.toLowerCase();
+        if (code == 1007 && lower.contains('voice')) {
+          _fail(detail, kind: VoiceErrorKind.unavailable);
+        } else if (code == 1008) {
+          _fail(detail, kind: VoiceErrorKind.auth);
+        } else {
+          _fail(detail);
+        }
+      },
+      cancelOnError: true,
+    );
+
+    final speechConfig = <String, dynamic>{
+      'voiceConfig': {
+        // `effectiveVoice` — `auto`/bo'sh o'rniga yaroqli ovoz (token ovozni
+        // qulflamagan bo'lsa yordam beradi; qulflagan bo'lsa server hal qiladi).
+        'prebuiltVoiceConfig': {'voiceName': tok.effectiveVoice},
+      },
+      // `auto` bo'lsa tilni Gemini o'zi aniqlaydi.
+      if (tok.languageCode != null) 'languageCode': tok.languageCode,
+    };
+
+    _send({
+      'setup': {
+        'model': tok.model,
+        'generationConfig': {
+          // Serverdan kelgan rejim (AUDIO — Gemini o'z ovozida gapiradi).
+          'responseModalities': [tok.isAudio ? 'AUDIO' : 'TEXT'],
+          if (tok.isAudio) 'speechConfig': speechConfig,
+        },
+        if (systemInstruction != null && systemInstruction.isNotEmpty)
+          'systemInstruction': {
+            'parts': [
+              {'text': systemInstruction},
+            ],
+          },
+        // Ikkala tomon transkripti — UI'da subtitr sifatida ko'rsatiladi.
+        'inputAudioTranscription': <String, dynamic>{},
+        'outputAudioTranscription': <String, dynamic>{},
+      },
+    });
+  }
+
+  void _send(Map<String, dynamic> payload) {
+    final ws = _ws;
+    if (ws == null || _closing) return;
+    ws.sink.add(jsonEncode(payload));
+  }
+
+  // ── Mikrofon ─────────────────────────────────────────────────────
+
+  Future<void> _startMic(AudioRecorder recorder) async {
+    final stream = await recorder.startStream(
+      const RecordConfig(
+        encoder: AudioEncoder.pcm16bits,
+        sampleRate: _micSampleRate,
+        numChannels: 1,
+        // Dinamikdan chiqayotgan Gemini ovozi mikrofonga qaytib, uni o'zini
+        // bo'lib yubormasligi uchun (AEC).
+        echoCancel: true,
+        noiseSuppress: true,
+        autoGain: true,
+      ),
+    );
+
+    _micSub = stream.listen((chunk) {
+      if (chunk.isEmpty) return;
+      // DIQQAT: eski `mediaChunks` maydoni endi qabul qilinmaydi — server
+      // sessiyani 1007 kodi bilan yopadi ("media_chunks is deprecated").
+      _send({
+        'realtimeInput': {
+          'audio': {
+            'mimeType': 'audio/pcm;rate=$_micSampleRate',
+            'data': base64Encode(chunk),
+          },
+        },
+      });
+    });
+  }
+
+  // ── Dinamik ──────────────────────────────────────────────────────
+
+  Future<void> _startPlayer() async {
+    if (_playerReady) return;
+    await FlutterPcmSound.setLogLevel(LogLevel.error);
+    await FlutterPcmSound.setup(
+      sampleRate: _playSampleRate,
+      channelCount: 1,
+      // Yozib olayotganda ham eshitilishi uchun.
+      iosAudioCategory: IosAudioCategory.playAndRecord,
+    );
+    await FlutterPcmSound.setFeedThreshold(_feedThreshold);
+    FlutterPcmSound.setFeedCallback(_onFeed);
+    _playerReady = true;
+    FlutterPcmSound.start();
+  }
+
+  /// Buferi bo'shashi bilan chaqiriladi. Navbat bo'sh bo'lsa jimlik beramiz —
+  /// shunda "nasos" to'xtamaydi va keyingi javob darhol chalinadi.
+  void _onFeed(int remainingFrames) {
+    if (_closing || !_playerReady) return;
+    const chunk = _feedThreshold;
+    final List<int> out;
+    if (_playQueue.isEmpty) {
+      out = List<int>.filled(2400, 0); // ≈0.1 s jimlik
+      if (_state == VoiceState.speaking) _setState(VoiceState.listening);
+    } else {
+      final take = _playQueue.length < chunk ? _playQueue.length : chunk;
+      out = _playQueue.sublist(0, take);
+      _playQueue.removeRange(0, take);
+    }
+    FlutterPcmSound.feed(PcmArrayInt16.fromList(out));
+  }
+
+  void _enqueueAudio(Uint8List bytes) {
+    // PCM16 little-endian → int16 namunalar.
+    final samples = bytes.buffer.asInt16List(
+      bytes.offsetInBytes,
+      bytes.lengthInBytes ~/ 2,
+    );
+    _playQueue.addAll(samples);
+    _setState(VoiceState.speaking);
+  }
+
+  // ── Server xabarlari ─────────────────────────────────────────────
+
+  Future<void> _onMessage(dynamic raw) async {
+    final Map<String, dynamic> msg;
+    try {
+      if (raw is String) {
+        msg = jsonDecode(raw) as Map<String, dynamic>;
+      } else if (raw is List<int>) {
+        msg = jsonDecode(utf8.decode(raw)) as Map<String, dynamic>;
+      } else {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+
+    if (msg.containsKey('setupComplete')) {
+      _setState(VoiceState.listening);
+      return;
+    }
+
+    // Sessiya tugayapti (token muddati / server rotatsiyasi).
+    if (msg.containsKey('goAway')) {
+      await stop();
+      return;
+    }
+
+    final content = msg['serverContent'];
+    if (content is! Map) return;
+
+    // Foydalanuvchi gapirib yubordi — chalinayotgan javobni darhol to'xtatamiz.
+    if (content['interrupted'] == true) {
+      _playQueue.clear();
+      _aiPartial = '';
+      _setState(VoiceState.listening);
+      notifyListeners();
+      return;
+    }
+
+    final inTr = content['inputTranscription'];
+    if (inTr is Map && inTr['text'] != null) {
+      _userPartial += '${inTr['text']}';
+      notifyListeners();
+    }
+
+    final outTr = content['outputTranscription'];
+    if (outTr is Map && outTr['text'] != null) {
+      _aiPartial += '${outTr['text']}';
+      notifyListeners();
+    }
+
+    final turn = content['modelTurn'];
+    if (turn is Map && turn['parts'] is List) {
+      for (final part in turn['parts'] as List) {
+        if (part is! Map) continue;
+        final inline = part['inlineData'];
+        if (inline is Map && inline['data'] != null) {
+          _enqueueAudio(base64Decode('${inline['data']}'));
+        }
+        // TEXT rejimi: ovoz o'rniga matn keladi (backend TTS varianti).
+        final text = part['text'];
+        if (text is String && text.isNotEmpty) {
+          _aiPartial += text;
+          notifyListeners();
+        }
+      }
+    }
+
+    if (content['turnComplete'] == true) {
+      _commitTurns();
+    }
+  }
+
+  void _commitTurns() {
+    final user = _userPartial.trim();
+    final ai = _aiPartial.trim();
+    if (user.isNotEmpty) _turns.add(VoiceTurn(fromUser: true, text: user));
+    if (ai.isNotEmpty) _turns.add(VoiceTurn(fromUser: false, text: ai));
+    _userPartial = '';
+    _aiPartial = '';
+    notifyListeners();
+  }
+
+  // ── To'xtatish ───────────────────────────────────────────────────
+
+  Future<void> stop({bool keepError = false}) async {
+    if (_closing) return;
+    _closing = true;
+
+    _commitTurns();
+
+    await _micSub?.cancel();
+    _micSub = null;
+    try {
+      await _recorder?.stop();
+    } catch (_) {}
+    await _recorder?.dispose();
+    _recorder = null;
+
+    await _wsSub?.cancel();
+    _wsSub = null;
+    try {
+      await _ws?.sink.close();
+    } catch (_) {}
+    _ws = null;
+
+    _playQueue.clear();
+    if (_playerReady) {
+      FlutterPcmSound.setFeedCallback(null);
+      try {
+        await FlutterPcmSound.release();
+      } catch (_) {}
+      _playerReady = false;
+    }
+
+    if (!keepError) {
+      _error = null;
+      _setState(VoiceState.idle);
+    }
+    _closing = false;
+  }
+
+  @override
+  void dispose() {
+    unawaited(stop());
+    super.dispose();
+  }
+}
