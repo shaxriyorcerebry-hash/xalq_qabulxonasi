@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/applications_api.dart';
+import '../../api/categories_api.dart';
 import '../../core/app_state.dart';
 import '../../core/l10n.dart';
 import '../../data/app_data.dart';
@@ -26,6 +27,11 @@ class ArizaScreen extends StatefulWidget {
 
 class _ArizaScreenState extends State<ArizaScreen> {
   final _api = ApplicationsApi();
+  final _categoriesApi = CategoriesApi();
+
+  /// Kategoriyalar — dastlab statik, `initState` da jonli (`GET /categories`)
+  /// bilan almashtiriladi (xato bo'lsa statik qoladi).
+  List<AppCategory> _categories = AppData.categories;
 
   AppCategory? _category;
   Region? _region;
@@ -43,6 +49,26 @@ class _ArizaScreenState extends State<ArizaScreen> {
 
   /// ADR-018 — yangi murojaat emas, mavjudini "+1 tasdiq" qilgan holat.
   bool _confirmedExisting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCategories());
+  }
+
+  /// `GET /categories` — jonli ro'yxat. Tanlangan kategoriya id'si yangi
+  /// ro'yxatda bo'lmasa tanlov tozalanadi (statik→jonli id formati farq qiladi).
+  Future<void> _loadCategories() async {
+    final app = context.read<AppState>();
+    final list = await _categoriesApi.fetch(app.apiLang);
+    if (!mounted) return;
+    setState(() {
+      _categories = list;
+      if (_category != null && !list.any((c) => c.id == _category!.id)) {
+        _category = null;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -223,8 +249,8 @@ class _ArizaScreenState extends State<ArizaScreen> {
               isExpanded: true,
               decoration: const InputDecoration(prefixIcon: Icon(Icons.category_outlined)),
               hint: Text(t.selectHint),
-              items: AppData.categories
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c.name[lang]!, overflow: TextOverflow.ellipsis)))
+              items: _categories
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c.name[lang] ?? c.name[Lang.uz]!, overflow: TextOverflow.ellipsis)))
                   .toList(),
               onChanged: (v) => setState(() => _category = v),
             )),

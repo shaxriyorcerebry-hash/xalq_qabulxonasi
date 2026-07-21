@@ -128,10 +128,16 @@ class Citation {
   const Citation({required this.title, required this.url, required this.snippet});
 
   factory Citation.fromJson(Map<String, dynamic> j) => Citation(
-        title: '${j['title'] ?? ''}',
+        title: '${j['title'] ?? j['name'] ?? ''}',
         url: '${j['url'] ?? ''}',
-        snippet: '${j['snippet'] ?? ''}',
+        snippet: '${j['snippet'] ?? j['text'] ?? ''}',
       );
+
+  /// Backend `sources[]` elementi Map ham, oddiy matn (string) ham bo'lishi
+  /// mumkin — ikkalasini ham xavfsiz o'qiymiz.
+  factory Citation.fromAny(dynamic e) => e is Map
+      ? Citation.fromJson(e.cast<String, dynamic>())
+      : Citation(title: '$e', url: '', snippet: '');
 }
 
 class AiRouting {
@@ -169,8 +175,10 @@ class AiAnswer {
   factory AiAnswer.fromJson(Map<String, dynamic> j) => AiAnswer(
         sessionId: j['session_id'] as String?,
         answer: '${j['answer'] ?? ''}',
-        citations: ((j['citations'] as List?) ?? [])
-            .map((e) => Citation.fromJson(e as Map<String, dynamic>))
+        // Backend `sources[]` qaytaradi (eski shartnomada `citations` edi) —
+        // ikkalasini ham qo'llab-quvvatlaymiz.
+        citations: ((j['sources'] ?? j['citations']) as List? ?? const [])
+            .map(Citation.fromAny)
             .toList(),
         routing: AiRouting.fromJson(j['routing'] as Map<String, dynamic>?),
         grounded: (j['grounded'] ?? false) as bool,

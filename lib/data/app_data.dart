@@ -16,6 +16,36 @@ class AppCategory {
 
   /// Xodim qo'yadigan deadline uchun maksimal chegara (ADR-018 §6).
   Duration get sla => Duration(minutes: slaMinutes);
+
+  /// `GET /categories` javob elementidan. `id` **int** keladi — matnga
+  /// aylantiramiz (ariza yuborishda `int.tryParse` bilan qайta int qilinadi).
+  /// Nomi bitta tilda keladi (`lang` parametri bo'yicha) — uchala tilga
+  /// bir xil yoziladi. Ikonka nomga qarab taxminlanadi.
+  factory AppCategory.fromApi(Map<String, dynamic> j) {
+    final nm = '${j['name'] ?? ''}';
+    return AppCategory(
+      id: '${j['id']}',
+      name: {for (final l in Lang.values) l: nm},
+      icon: _iconFor(nm, '${j['icon'] ?? ''}'),
+      slaMinutes: (j['sla_minutes'] ?? 1440) as int,
+    );
+  }
+
+  /// Backend ikonka bermasa (`icon: null`) — kategoriya nomidan taxmin qilamiz.
+  static IconData _iconFor(String name, [String hint = '']) {
+    final s = '$hint $name'.toLowerCase();
+    if (s.contains('suv') || s.contains('вода') || s.contains('water')) return Icons.water_drop_outlined;
+    if (s.contains('gaz') || s.contains('газ') || s.contains('gas')) return Icons.local_fire_department_outlined;
+    if (s.contains('elektr') || s.contains('электр') || s.contains('energ')) return Icons.bolt_outlined;
+    if (s.contains("yo'l") || s.contains('yol') || s.contains('road') || s.contains('обод') || s.contains('obod')) return Icons.add_road_outlined;
+    if (s.contains('uy') || s.contains('joy') || s.contains('жиль') || s.contains('housing') || s.contains('kommunal')) return Icons.home_work_outlined;
+    if (s.contains('yer') || s.contains('quril') || s.contains('земл') || s.contains('land')) return Icons.terrain_outlined;
+    if (s.contains('ijtimoiy') || s.contains('соц') || s.contains('social')) return Icons.volunteer_activism_outlined;
+    if (s.contains('mehnat') || s.contains('труд') || s.contains('labor')) return Icons.work_outline;
+    if (s.contains("sog'liq") || s.contains('sogliq') || s.contains('здрав') || s.contains('health')) return Icons.local_hospital_outlined;
+    if (s.contains("ta'lim") || s.contains('talim') || s.contains('образ') || s.contains('educ')) return Icons.school_outlined;
+    return Icons.category_outlined;
+  }
 }
 
 /// Tuman + uning mahallalari (demo kaskad).

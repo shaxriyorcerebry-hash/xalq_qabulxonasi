@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_pcm_sound/flutter_pcm_sound.dart';
@@ -42,8 +43,10 @@ class VoiceTurn {
 ///   mikrofon (PCM16 16 kHz) → WebSocket `realtimeInput`
 ///   ← `serverContent.modelTurn` (PCM16 24 kHz) → dinamik
 ///
-/// Gapirish navbatini server VAD hal qiladi — "push to talk" kerak emas,
-/// foydalanuvchi gapirsa Gemini o'zi to'xtaydi (`interrupted`).
+/// Gapirish navbati: foydalanuvchi gapirib bo'lgach (jimlik) ilova o'zi
+/// `audioStreamEnd` yuboradi (`_detectTurnEnd`) — "push to talk" kerak emas.
+/// Ephemeral token endpoint'ida server avtomatik VAD ishlamagani uchun shu
+/// zarur. AI gapirayotganда foydalanuvchi gapirsa server `interrupted` beradi.
 ///
 /// Kalit ilovada saqlanmaydi: har sessiya uchun backend'dan ephemeral
 /// token olinadi (`VoiceApi`).
@@ -66,6 +69,21 @@ class GeminiLiveService extends ChangeNotifier {
 
   /// Feed callback shu qiymatdan pastga tushganda chaqiriladi (≈0.33 s).
   static const _feedThreshold = 8000;
+
+  /// ⚠️ Mijoz tomonда nutq tugashini aniqlash. Ephemeral token (`Constrained`)
+  /// endpoint'ида server **avtomatik VAD** turn-end'ни ishga tushirmaydi
+  /// (jonli tekshirildi: `audioStreamEnd` yuborilsa darhol javob keladi,
+  /// aks holda cheksiz "tinglayapman"). Shuning uchun jimlikni o'zimiz sezib
+  /// `realtimeInput.audioStreamEnd` yuboramiz — sessiya ochiq qoladi, keyingi
+  /// gap ham shu tarzda ishlaydi.
+  static const _silenceThreshold = 600; // int16 RMS — bundan past = jimlik
+  static const _endSilenceMs = 900; // shuncha jimlikdan keyin navbat tugadi
+  static const _minSpeechMs = 250; // shu qadar gapirmaguncha commit yo'q
+
+  /// Nutq/jimlik hisoblagichlari (har navbatdan keyin nollanadi).
+  bool _heardSpeech = false;
+  double _speechMs = 0;
+  double _silenceMs = 0;
 
   WebSocketChannel? _ws;
   StreamSubscription<dynamic>? _wsSub;
@@ -124,6 +142,7 @@ class GeminiLiveService extends ChangeNotifier {
     _closing = false;
     _userPartial = '';
     _aiPartial = '';
+    _resetVad();
     _setState(VoiceState.connecting);
 
     final recorder = AudioRecorder();
@@ -240,7 +259,9 @@ class GeminiLiveService extends ChangeNotifier {
         // bo'lib yubormasligi uchun (AEC).
         echoCancel: true,
         noiseSuppress: true,
-        autoGain: true,
+        // autoGain O'CHIQ: jimlikда shovqinni kuchaytirib, RMS ni ko'tarib
+        // yuboradi va nutq-tugash aniqlashni buzadi.
+        autoGain: false,
       ),
     );
 
@@ -256,7 +277,48 @@ class GeminiLiveService extends ChangeNotifier {
           },
         },
       });
+      _detectTurnEnd(chunk);
     });
+  }
+
+  /// Jimlik asosida nutq tugashini aniqlaydi va `audioStreamEnd` yuboradi.
+  /// Faqat *tinglash* holatida ishlaydi — AI gapirayotganда navbat yopilmaydi
+  /// (uni server `interrupted`/`turnComplete` boshqaradi).
+  void _detectTurnEnd(Uint8List chunk) {
+    if (_state != VoiceState.listening) return;
+    final samples = chunk.buffer.asInt16List(
+      chunk.offsetInBytes,
+      chunk.lengthInBytes ~/ 2,
+    );
+    if (samples.isEmpty) return;
+
+    var sumSq = 0.0;
+    for (final s in samples) {
+      sumSq += s.toDouble() * s;
+    }
+    final rms = math.sqrt(sumSq / samples.length);
+    final chunkMs = samples.length / _micSampleRate * 1000;
+
+    if (rms >= _silenceThreshold) {
+      _heardSpeech = true;
+      _speechMs += chunkMs;
+      _silenceMs = 0;
+    } else if (_heardSpeech) {
+      _silenceMs += chunkMs;
+      if (_silenceMs >= _endSilenceMs && _speechMs >= _minSpeechMs) {
+        // Navbat tugadi — Gemini javob berishni boshlaydi.
+        _send({
+          'realtimeInput': {'audioStreamEnd': true},
+        });
+        _resetVad();
+      }
+    }
+  }
+
+  void _resetVad() {
+    _heardSpeech = false;
+    _speechMs = 0;
+    _silenceMs = 0;
   }
 
   // ── Dinamik ──────────────────────────────────────────────────────

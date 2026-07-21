@@ -54,7 +54,8 @@ class ApplicationsApi {
 
     try {
       final res = await _client.dio.get('/applications/check-duplicate', queryParameters: {
-        'category_id': categoryId,
+        // Jonli kategoriya `id` int; statik demo id ('utilities') bo'lsa xom holicha.
+        'category_id': int.tryParse(categoryId) ?? categoryId,
         'district': district,
         'mahalla': ?mahalla,
       });
@@ -99,7 +100,7 @@ class ApplicationsApi {
   }) async {
     if (_live) {
       final res = await _client.dio.post('/applications', data: {
-        'category_id': categoryId,
+        'category_id': int.tryParse(categoryId) ?? categoryId,
         'region': region,
         'district': district,
         'mahalla': mahalla,

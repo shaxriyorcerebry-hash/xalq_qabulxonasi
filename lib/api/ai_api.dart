@@ -12,13 +12,17 @@ class AiApi {
     List<ChatMsg> history = const [],
   }) async {
     try {
+      // ⚠️ Backend maydoni — `question` (ilgari `message` edi, endi 422 beradi).
+      // `session_id`/`history` qo'shimcha yuboriladi (server e'tiborsiz qoldiradi,
+      // xato bermaydi) — kelgusi kontekst qo'llovi uchun zarar qilmaydi.
       final res = await _client.dio.post('/avatar/ask', data: {
-        'session_id': sessionId,
-        'message': message,
+        'question': message,
         'language': apiLang,
-        'history': history
-            .map((m) => {'role': m.fromUser ? 'user' : 'assistant', 'text': m.text})
-            .toList(),
+        'session_id': ?sessionId,
+        if (history.isNotEmpty)
+          'history': history
+              .map((m) => {'role': m.fromUser ? 'user' : 'assistant', 'text': m.text})
+              .toList(),
       });
       if (res.statusCode == 200 && res.data is Map) {
         return AiAnswer.fromJson(res.data as Map<String, dynamic>);
