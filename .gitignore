@@ -50,3 +50,10 @@ app.*.map.json
 # Nested Android build output
 android/build/
 android/**/build/
+
+# === KATTA-BINAR-BLOK-v2 (GitHub 100MB limit) ===
+/dist/
+/build/
+.dart_tool/
+/windows/flutter/ephemeral/
+*.pdb
