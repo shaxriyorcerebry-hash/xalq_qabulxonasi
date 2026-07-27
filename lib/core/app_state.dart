@@ -41,6 +41,25 @@ class AppState extends ChangeNotifier {
   bool get isGuest => _authed && _token == null && _pinfl == null;
   Ticket? get myTicket => _myTicket;
 
+  /// Profil rasmi — qurilmadagi fayl yo'li (lokal, serverga yuborilmaydi).
+  String? _avatarPath;
+  String? get avatarPath => _avatarPath;
+
+  void setAvatar(String? path) {
+    _avatarPath = path;
+    SessionStore.saveAvatar(path);
+    notifyListeners();
+  }
+
+  /// Ilova qulfi paroli qurilmada o'rnatilganmi.
+  bool get hasPassword => SessionStore.hasPassword;
+
+  /// Kiritilgan parol qurilmada saqlangani bilan mos keladimi.
+  bool checkPassword(String value) => SessionStore.password == value;
+
+  /// Parolni o'rnatadi/almashtiradi (lokal).
+  Future<void> setPassword(String value) => SessionStore.savePassword(value);
+
   /// Saqlangan sessiya/sozlamalarni tiklaydi (`main()` da splashdan oldin).
   void restore() {
     _lang = SessionStore.lang ?? _lang;
@@ -50,6 +69,7 @@ class AppState extends ChangeNotifier {
     _token = SessionStore.token;
     _pinfl = SessionStore.pinfl;
     _userName = SessionStore.userName;
+    _avatarPath = SessionStore.avatarPath;
     _authed = _token != null || _pinfl != null || SessionStore.isGuest;
 
     if (_token != null) ApiClient.instance.setToken(_token);
@@ -102,8 +122,13 @@ class AppState extends ChangeNotifier {
     _token = null;
     aiSessionId = null;
     _myTicket = null;
+    _avatarPath = null;
     ApiClient.instance.setToken(null);
     SessionStore.clearSession();
+    // Profil rasmi va ilova paroli ham tozalanadi — qurilmada boshqa fuqaro
+    // kirishi mumkin.
+    SessionStore.saveAvatar(null);
+    SessionStore.clearPassword();
     notifyListeners();
   }
 

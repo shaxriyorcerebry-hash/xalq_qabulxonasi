@@ -71,6 +71,19 @@ class AppConfig {
   static const String trustPhone = '(71) 230-24-31';
   static const String email = 'info@xalqqabulxona.uz';
   static const String logoAsset = 'assets/images/xalq_qabulxona_icon.png';
+
+  /// Qabulxona binosi koordinatasi (info_kiosk bilan bir xil) — kontakt
+  /// bo'limidagi sputnik lokatsiya paneli uchun.
+  static const double orgLat = 41.0245810;
+  static const double orgLon = 69.3455854;
+
+  /// Qabulxona atrofi xaritasi (OSM, info_kiosk'dan) — atrofdagi manzillar
+  /// (masalan Prezident maktabi) bilan. Statik rasm: tarmoq kutilmaydi.
+  static const String mapAsset = 'assets/images/office_map.png';
+
+  /// Bino belgisining rasm ichidagi nisbiy o'rni (0..1).
+  static const double mapPinX = 0.5979;
+  static const double mapPinY = 0.5369;
 }
 
 /// Barcha demo kontent (dizayn bosqichi — hardcoded, 3 tilda).
@@ -121,11 +134,33 @@ class AppData {
   ];
 
   // ── Navbat yo'nalishlari (GET /kiosk/directions uchun demo fallback) ─
+  // ── Qabul manzillari (GET /kiosk/reception-points uchun demo fallback) ─
+  static const List<ReceptionPoint> receptionPoints = [
+    ReceptionPoint(id: 1, nameUz: 'Prezident Xalq qabulxonasi', nameRu: 'Народная приёмная Президента', roomNumber: '101', ticketPrefix: 'P', sortOrder: 1, receptionTarget: 'prezident'),
+    ReceptionPoint(id: 2, nameUz: 'Hokim qabuli', nameRu: 'Приём хокима', roomNumber: '102', ticketPrefix: 'H', sortOrder: 2, receptionTarget: 'hokim'),
+  ];
+
   static const List<Direction> directions = [
-    Direction(id: 1, nameUz: 'Murojaatlarni qabul', nameRu: 'Приём обращений', department: 'Kotibiyat', room: '101', sortOrder: 1),
-    Direction(id: 2, nameUz: 'Yuridik masalalar', nameRu: 'Юридические вопросы', department: 'Yuridik', room: '102', sortOrder: 2),
-    Direction(id: 3, nameUz: 'Ijtimoiy himoya', nameRu: 'Социальная защита', department: 'Ijtimoiy', room: '103', sortOrder: 3),
-    Direction(id: 4, nameUz: 'Uy-joy kommunal', nameRu: 'ЖКХ', department: 'Kommunal', room: '104', sortOrder: 4),
+    Direction(id: 1, nameUz: 'Murojaatlarni qabul', nameRu: 'Приём обращений', department: 'Kotibiyat', room: '101', sortOrder: 1, issues: [
+      Issue(id: 101, nameUz: 'Yozma murojaat topshirish', nameRu: 'Подать письменное обращение', sortOrder: 1),
+      Issue(id: 102, nameUz: 'Oldingi murojaat holati', nameRu: 'Статус прежнего обращения', sortOrder: 2),
+    ]),
+    Direction(id: 2, nameUz: 'Yuridik masalalar', nameRu: 'Юридические вопросы', department: 'Yuridik', room: '102', sortOrder: 2, issues: [
+      Issue(id: 201, nameUz: 'Sud qarori ijrosi', nameRu: 'Исполнение решения суда', sortOrder: 1),
+      Issue(id: 202, nameUz: 'Yer/mulk nizolari', nameRu: 'Земельные/имущественные споры', sortOrder: 2),
+      Issue(id: 203, nameUz: 'Huquqiy maslahat', nameRu: 'Юридическая консультация', sortOrder: 3),
+    ]),
+    Direction(id: 3, nameUz: 'Ijtimoiy himoya', nameRu: 'Социальная защита', department: 'Ijtimoiy', room: '103', sortOrder: 3, issues: [
+      Issue(id: 301, nameUz: 'Nafaqa tayinlash', nameRu: 'Назначение пособия', sortOrder: 1),
+      Issue(id: 302, nameUz: 'Nogironlik masalasi', nameRu: 'Вопрос инвалидности', sortOrder: 2),
+      Issue(id: 303, nameUz: 'Moddiy yordam', nameRu: 'Материальная помощь', sortOrder: 3),
+    ]),
+    Direction(id: 4, nameUz: 'Uy-joy kommunal', nameRu: 'ЖКХ', department: 'Kommunal', room: '104', sortOrder: 4, issues: [
+      Issue(id: 401, nameUz: 'Suv ta\'minoti', nameRu: 'Водоснабжение', sortOrder: 1),
+      Issue(id: 402, nameUz: 'Elektr ta\'minoti', nameRu: 'Электроснабжение', sortOrder: 2),
+      Issue(id: 403, nameUz: 'Gaz ta\'minoti', nameRu: 'Газоснабжение', sortOrder: 3),
+      Issue(id: 404, nameUz: 'Yo\'l va obodonlashtirish', nameRu: 'Дороги и благоустройство', sortOrder: 4),
+    ]),
   ];
 
   /// Yo'nalish ikonkasi (indeks bo'yicha — API ikonka bermaydi).
@@ -140,14 +175,8 @@ class AppData {
 
   static IconData directionIcon(int index) => directionIcons[index % directionIcons.length];
 
-  // ── Navbat holati tablosidagi boshqa navbatlar (demo) ─────────────
-  static const List<QueueEntry> otherQueues = [
-    QueueEntry(number: 'A-046', position: 3, room: '101', status: TicketStatus.issued),
-    QueueEntry(number: 'B-023', position: 5, room: '102', status: TicketStatus.issued),
-    QueueEntry(number: 'C-012', position: 1, room: '103', status: TicketStatus.inService),
-    QueueEntry(number: 'D-034', position: 7, room: '104', status: TicketStatus.issued),
-    QueueEntry(number: 'A-044', position: 0, room: '101', status: TicketStatus.completed),
-  ];
+  // «Qolgan navbatlar» endi jonli — `GET /monitor/queue` (demo ro'yxat
+  // olib tashlandi).
 
   /// Demo talon — tarmoq bo'lmasa "Navbat olish" shu bilan ishlaydi.
   static Ticket demoTicket(Direction dir, Lang lang) {

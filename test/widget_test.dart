@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:xalq_qabulxonasi/core/app_state.dart';
 import 'package:xalq_qabulxonasi/main.dart';
+import 'package:xalq_qabulxonasi/splash/splash_screen.dart';
 
 void main() {
   testWidgets('Splash -> Login -> shell oqimi ishlaydi', (tester) async {
@@ -22,13 +23,15 @@ void main() {
       ),
     );
 
-    // Avval splash ko'rinadi (brend nomi bilan).
-    expect(find.text('Xalq qabulxonasi'), findsWidgets);
+    // Avval splash ko'rinadi. Medal matni (`XALQ`/`QABULXONASI`) `CustomPainter`
+    // bilan chiziladi — `Text` widget emas, shuning uchun tur bo'yicha tekshiramiz.
+    expect(find.byType(SplashScreen), findsOneWidget);
 
     // Splash tugashini kutamiz (repeat animatsiyalar borligi uchun
     // pumpAndSettle emas, fikslangan pump'lar bilan).
-    await tester.pump(const Duration(milliseconds: 2900)); // _main tugaydi
-    await tester.pump(const Duration(milliseconds: 500)); // onDone kechikmasi
+    await tester.pump(const Duration(milliseconds: 3600)); // _main (3400ms) tugaydi
+    await tester.pump(const Duration(milliseconds: 700)); // _hold (500ms) → _exit boshlanadi
+    await tester.pump(const Duration(milliseconds: 700)); // _exit (520ms) → onDone
     await tester.pump(const Duration(milliseconds: 500)); // AnimatedSwitcher
     await tester.pump(const Duration(milliseconds: 700)); // login kirish animatsiyalari
 

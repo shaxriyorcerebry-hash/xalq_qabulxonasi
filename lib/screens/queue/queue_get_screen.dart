@@ -9,7 +9,16 @@ import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/picker_sheet.dart';
 
+/// Navbat olish — uch qadamli tanlov, har qadam **modal oynada**:
+///  1. Qabul manzili (Prezident 101 / Hokim 102) → talon prefiksi P/H
+///  2. Yo'nalish (mavzu)
+///  3. Masala (yo'nalish ichidagi)
+/// Uchalasi to'lgach pastdagi «Navbat olish» tugmasi faollashadi.
+///
+/// Ekranda uzun ro'yxatlar yoyilmaydi — faqat uchta ixcham tanlov kartasi,
+/// shuning uchun dizayn siqilmaydi va istalgan qadamni qayta ochish oson.
 class QueueGetScreen extends StatefulWidget {
   const QueueGetScreen({super.key});
 
@@ -19,8 +28,16 @@ class QueueGetScreen extends StatefulWidget {
 
 class _QueueGetScreenState extends State<QueueGetScreen> {
   final _api = QueueApi();
+
+  List<ReceptionPoint> _points = const [];
   List<Direction> _directions = const [];
-  int? _selected;
+
+  ReceptionPoint? _point;
+  Direction? _direction;
+
+  /// `null` — tanlanmagan · `-1` — «Boshqa masala» (`issue_id` yuborilmaydi).
+  int? _issue;
+
   bool _loading = true;
   bool _offline = false;
   bool _submitting = false;
@@ -37,17 +54,21 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
       _offline = false;
     });
     try {
+      final points = await _api.getReceptionPoints();
       final dirs = await _api.getDirections();
       if (!mounted) return;
       setState(() {
+        _points = points.isEmpty ? AppData.receptionPoints : points;
         _directions = dirs.isEmpty ? AppData.directions : dirs;
-        _offline = dirs.isEmpty;
+        _offline = points.isEmpty || dirs.isEmpty;
         _loading = false;
+        // Bitta manzil bo'lsa — avtomatik tanlanadi.
+        if (_points.length == 1) _point = _points.first;
       });
     } catch (_) {
-      // Tarmoq yo'q → demo fallback (ilova dizayn ko'rigi uchun ishlayveradi).
       if (!mounted) return;
       setState(() {
+        _points = AppData.receptionPoints;
         _directions = AppData.directions;
         _offline = true;
         _loading = false;
@@ -55,15 +76,118 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
     }
   }
 
+  bool get _ready =>
+      _point != null && _direction != null && (_direction!.issues.isEmpty || _issue != null);
+
+  String? get _issueLabel {
+    final dir = _direction;
+    if (dir == null) return null;
+    if (_issue == -1) return context.read<AppState>().t.otherIssue;
+    if (_issue != null && _issue! >= 0) return dir.issues[_issue!].name(context.read<AppState>().lang);
+    return null;
+  }
+
+  // ── Modal tanlovlar ───────────────────────────────────────────────
+
+  Future<void> _pickPoint(AppState app) async {
+    final res = await PickerSheet.show<int>(
+      context,
+      title: app.t.selectReceptionPoint,
+      subtitle: app.t.selectReceptionHint,
+      items: [
+        for (var i = 0; i < _points.length; i++)
+          PickerItem(
+            value: i,
+            label: _points[i].name(app.lang),
+            trailing: _points[i].ticketPrefix == null ? null : '${_points[i].ticketPrefix}-001',
+            subtitle: (_points[i].roomNumber ?? '').isEmpty
+                ? null
+                : '${app.t.room} ${_points[i].roomNumber}',
+            icon: _points[i].ticketPrefix == 'H' ? Icons.gavel_outlined : Icons.account_balance_outlined,
+            selected: _point == _points[i],
+          ),
+      ],
+    );
+    if (res == null || !mounted) return;
+    setState(() {
+      _point = _points[res];
+      _direction = null; // manzil o'zgardi → keyingi qadamlar qayta tanlanadi
+      _issue = null;
+    });
+  }
+
+  Future<void> _pickDirection(AppState app) async {
+    final res = await PickerSheet.show<int>(
+      context,
+      title: app.t.selectDirection,
+      items: [
+        for (var i = 0; i < _directions.length; i++)
+          PickerItem(
+            value: i,
+            label: _directions[i].name(app.lang),
+            subtitle: _directions[i].department,
+            icon: AppData.directionIcon(i),
+            selected: _direction == _directions[i],
+          ),
+      ],
+    );
+    if (res == null || !mounted) return;
+    setState(() {
+      _direction = _directions[res];
+      _issue = null;
+    });
+    // Yo'nalishda masala bo'lsa — darhol keyingi modalni ochamiz (uzluksiz oqim).
+    if (_direction!.issues.isNotEmpty && mounted) _pickIssue(app);
+  }
+
+  Future<void> _pickIssue(AppState app) async {
+    final dir = _direction;
+    if (dir == null || dir.issues.isEmpty) return;
+    final res = await PickerSheet.show<int>(
+      context,
+      title: app.t.selectIssue,
+      subtitle: dir.name(app.lang),
+      items: [
+        for (var i = 0; i < dir.issues.length; i++)
+          PickerItem(
+            value: i,
+            label: dir.issues[i].name(app.lang),
+            icon: Icons.help_outline,
+            selected: _issue == i,
+          ),
+        PickerItem(
+          value: -1,
+          label: app.t.otherIssue,
+          icon: Icons.add_circle_outline,
+          selected: _issue == -1,
+          dashed: true,
+        ),
+      ],
+    );
+    if (res == null || !mounted) return;
+    setState(() => _issue = res);
+  }
+
+  // ── Talon olish ───────────────────────────────────────────────────
+
   Future<void> _getTicket(AppState app) async {
-    if (_selected == null) return;
-    final dir = _directions[_selected!];
+    if (!_ready) return;
+    final point = _point!;
+    final dir = _direction!;
+    final int? issueId = (_issue != null && _issue! >= 0) ? dir.issues[_issue!].id : null;
+
     setState(() => _submitting = true);
     Ticket ticket;
     try {
-      ticket = await _api.createTicket(direction: dir, apiLang: app.apiLang, directionName: dir.name(app.lang));
+      ticket = await _api.createTicket(
+        receptionPointId: point.id,
+        direction: dir,
+        issueId: issueId,
+        apiLang: app.apiLang,
+        directionName: dir.name(app.lang),
+      );
     } catch (_) {
-      ticket = AppData.demoTicket(dir, app.lang); // fallback
+      ticket = AppData.demoTicket(dir, app.lang); // tarmoqsiz zaxira
     }
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -74,7 +198,7 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _TicketSheet(ticket: ticket),
+      builder: (_) => _TicketSheet(ticket: ticket, receptionName: point.name(app.lang)),
     ).whenComplete(QrBrightness.restore);
   }
 
@@ -83,106 +207,113 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
     final app = context.watch<AppState>();
     final t = app.t;
     final lang = app.lang;
-    final scheme = Theme.of(context).colorScheme;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+    return Column(
       children: [
-        FadeSlideIn(child: ScreenHeader(title: t.getTitle, subtitle: t.getSubtitle, icon: Icons.confirmation_number_outlined)),
-        if (_offline) ...[
-          const SizedBox(height: 12),
-          _OfflineBanner(text: t.offlineDemo),
-        ],
-        const SizedBox(height: 20),
-        SectionLabel(t.selectDirection, icon: Icons.list_alt_outlined),
-        if (_loading)
-          ...List.generate(4, (_) => const Padding(padding: EdgeInsets.only(bottom: 10), child: _SkeletonTile()))
-        else
-          ...List.generate(_directions.length, (i) {
-            final dir = _directions[i];
-            final selected = _selected == i;
-            // Kirish: ketma-ket (stagger) + bosim effekti.
-            return FadeSlideIn(
-              delay: Duration(milliseconds: i * 60),
-              begin: const Offset(0, 18),
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Pressable(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => setState(() => _selected = i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: scheme.surface,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant, width: selected ? 1.8 : 1),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: scheme.primary.withValues(alpha: selected ? 0.16 : 0.08),
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: Icon(AppData.directionIcon(i), color: scheme.primary, size: 24),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(dir.name(lang), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: [
-                                      Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
-                                      const SizedBox(width: 4),
-                                      Text('${t.room} ${dir.room}', style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6))),
-                                      if (dir.department != null && dir.department!.isNotEmpty) ...[
-                                        const SizedBox(width: 12),
-                                        Icon(Icons.apartment_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
-                                        const SizedBox(width: 4),
-                                        Flexible(child: Text(dir.department!, style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6)), overflow: TextOverflow.ellipsis)),
-                                      ],
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                                color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.3)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            children: [
+              FadeSlideIn(
+                child: ScreenHeader(
+                  title: t.getTitle,
+                  subtitle: t.queueFlowHint,
+                  icon: Icons.confirmation_number_outlined,
                 ),
               ),
-            );
-          }),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-          onPressed: (_selected == null || _submitting) ? null : () => _getTicket(app),
-          icon: _submitting
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.confirmation_number_outlined, size: 20),
-          label: Text(t.getTicketBtn),
+              if (_offline) ...[
+                const SizedBox(height: 12),
+                _OfflineBanner(text: t.offlineDemo),
+              ],
+              const SizedBox(height: 22),
+
+              if (_loading)
+                ...List.generate(
+                  3,
+                  (_) => const Padding(padding: EdgeInsets.only(bottom: 12), child: _SkeletonTile()),
+                )
+              else ...[
+                // ── 1-qadam ──
+                FadeSlideIn(
+                  begin: const Offset(0, 16),
+                  child: StepCard(
+                    step: 1,
+                    label: t.receptionLabel,
+                    value: _point?.name(lang),
+                    hint: t.selectHint,
+                    icon: Icons.account_balance_outlined,
+                    badge: _point?.ticketPrefix == null ? null : '${_point!.ticketPrefix}-001',
+                    onTap: () => _pickPoint(app),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // ── 2-qadam ──
+                FadeSlideIn(
+                  delay: const Duration(milliseconds: 70),
+                  begin: const Offset(0, 16),
+                  child: StepCard(
+                    step: 2,
+                    label: t.directionLabel,
+                    value: _direction?.name(lang),
+                    hint: t.selectHint,
+                    icon: Icons.list_alt_outlined,
+                    enabled: _point != null,
+                    onTap: () => _pickDirection(app),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                // ── 3-qadam (yo'nalishda masala bo'lsa) ──
+                if (_direction == null || _direction!.issues.isNotEmpty)
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 140),
+                    begin: const Offset(0, 16),
+                    child: StepCard(
+                      step: 3,
+                      label: t.issueLabel,
+                      value: _issueLabel,
+                      hint: t.selectHint,
+                      icon: Icons.help_outline,
+                      enabled: _direction != null && _direction!.issues.isNotEmpty,
+                      onTap: () => _pickIssue(app),
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
+        // ── Pastki amal paneli — tugma doim ko'rinib turadi ──
+        _actionBar(app),
       ],
+    );
+  }
+
+  Widget _actionBar(AppState app) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: FilledButton.icon(
+        onPressed: (_ready && !_submitting) ? () => _getTicket(app) : null,
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+        icon: _submitting
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+            : const Icon(Icons.confirmation_number_outlined, size: 20),
+        label: Text(app.t.getTicketBtn, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+      ),
     );
   }
 }
 
+// ════════════════════════════════════════════════════════════════════
+// Yordamchi widgetlar
+// ════════════════════════════════════════════════════════════════════
 class _OfflineBanner extends StatelessWidget {
   final String text;
   const _OfflineBanner({required this.text});
+
   @override
   Widget build(BuildContext context) {
     const amber = Color(0xFFE0A81E);
@@ -202,33 +333,36 @@ class _OfflineBanner extends StatelessWidget {
 
 class _SkeletonTile extends StatelessWidget {
   const _SkeletonTile();
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      height: 76,
+      height: 78,
       decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
-          const SizedBox(width: 14),
-          Container(width: 46, height: 46, decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(13))),
+          const SizedBox(width: 16),
+          Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(13))),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 160, height: 12, color: scheme.surfaceContainerLow),
+                Container(width: 90, height: 10, color: scheme.surfaceContainerLow),
                 const SizedBox(height: 8),
-                Container(width: 100, height: 10, color: scheme.surfaceContainerLow),
+                Container(width: 150, height: 12, color: scheme.surfaceContainerLow),
               ],
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 16),
         ],
       ),
     );
@@ -238,7 +372,8 @@ class _SkeletonTile extends StatelessWidget {
 /// Olingan talon (chek uslubi + QR).
 class _TicketSheet extends StatelessWidget {
   final Ticket ticket;
-  const _TicketSheet({required this.ticket});
+  final String? receptionName;
+  const _TicketSheet({required this.ticket, this.receptionName});
 
   @override
   Widget build(BuildContext context) {
@@ -248,39 +383,54 @@ class _TicketSheet extends StatelessWidget {
     final wait = ticket.estimatedWaitMinutes;
 
     return Container(
-      decoration: BoxDecoration(color: scheme.surface, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).padding.bottom + 20),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(2))),
+            Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(2))),
             const SizedBox(height: 18),
             Icon(Icons.check_circle, color: scheme.primary, size: 48),
             const SizedBox(height: 10),
             Text(t.yourTicket, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            if (receptionName != null) ...[
+              const SizedBox(height: 4),
+              Text(receptionName!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: scheme.primary)),
+            ],
             const SizedBox(height: 16),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [scheme.primary, scheme.secondary], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                gradient: LinearGradient(
+                    colors: [scheme.primary, scheme.secondary],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 children: [
                   Text(t.ticketNumber, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13)),
                   const SizedBox(height: 6),
-                  // Raqam — yumshoq "pop" bilan paydo bo'ladi.
                   TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.85, end: 1),
                     duration: const Duration(milliseconds: 600),
                     curve: Curves.elasticOut,
                     builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-                    child: Text(ticket.number, style: const TextStyle(color: Colors.white, fontSize: 46, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                    child: Text(ticket.number,
+                        style: const TextStyle(
+                            color: Colors.white, fontSize: 46, fontWeight: FontWeight.w900, letterSpacing: 2)),
                   ),
                   const SizedBox(height: 14),
-                  // QR — raqamdan biroz keyin kirib keladi.
                   FadeSlideIn(
                     delay: const Duration(milliseconds: 150),
                     begin: const Offset(0, 14),
@@ -288,7 +438,6 @@ class _TicketSheet extends StatelessWidget {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
                       child: QrImageView(
-                        // ADR-020: QR ichida XOM TOKEN (havola emas).
                         data: ticket.qrToken ?? ticket.number,
                         size: 128,
                         padding: EdgeInsets.zero,
@@ -296,28 +445,28 @@ class _TicketSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Text(t.qrHint, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11)),
+                  Text(t.qrHint,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 11)),
                   const SizedBox(height: 14),
                   Container(height: 1, color: Colors.white.withValues(alpha: 0.25)),
                   const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      _stat(t.direction, ticket.directionName),
-                      _stat(t.room, ticket.room),
-                    ],
-                  ),
+                  Row(children: [
+                    _stat(t.direction, ticket.directionName),
+                    _stat(t.room, ticket.room),
+                  ]),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _stat(t.peopleAhead, '${ticket.position} ${t.people}'),
-                      _stat(t.estimatedTime, wait != null ? '~ $wait ${t.waitMinutes}' : '—'),
-                    ],
-                  ),
+                  Row(children: [
+                    _stat(t.peopleAhead, '${ticket.position} ${t.people}'),
+                    _stat(t.estimatedTime, wait != null ? '~ $wait ${t.waitMinutes}' : '—'),
+                  ]),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            Text(t.ticketSaved, textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6), height: 1.35)),
+            Text(t.ticketSaved,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6), height: 1.35)),
             const SizedBox(height: 16),
             FilledButton(onPressed: () => Navigator.pop(context), child: Text(t.ok)),
           ],

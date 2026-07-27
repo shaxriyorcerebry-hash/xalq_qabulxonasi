@@ -60,9 +60,16 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
       setState(() { _items = items; _loading = false; });
     } catch (e) {
       if (!mounted) return;
+      final t = context.read<AppState>().t;
       setState(() {
         _loading = false;
-        _error = e is ApiException ? e.message : '$e';
+        // Fuqaroga xom DioException emas, tushunarli sabab ko'rsatiladi.
+        _error = switch (e) {
+          ApiException(isUnauthorized: true) => t.sessionExpired,
+          ApiException(statusCode: final c) when c != null && c >= 500 => t.serverError,
+          ApiException(:final message) => message,
+          _ => t.networkError,
+        };
       });
     }
   }
@@ -151,9 +158,8 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
       decoration: BoxDecoration(
-        color: scheme.surface,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         children: [
@@ -174,9 +180,8 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
       decoration: BoxDecoration(
-        color: scheme.surface,
+        color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         children: [
@@ -254,23 +259,60 @@ class _FilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final items = [
       (_Filter.all, t.filterAll),
       (_Filter.active, t.filterActive),
       (_Filter.closed, t.filterClosed),
     ];
-    return Row(
-      children: items.map((e) {
-        final selected = e.$1 == filter;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoiceChip(
-            label: Text(e.$2),
-            selected: selected,
-            onSelected: (_) => onChanged(e.$1),
-          ),
-        );
-      }).toList(),
+
+    // Segment panel: butun panel yumshoq fonda, tanlangan band ustiga
+    // "suzib chiqadi". Chegara yo'q, belgi (✓) yo'q — sof minimalizm.
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: items.map((e) {
+          final selected = e.$1 == filter;
+          return Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(e.$1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: BoxDecoration(
+                  color: selected ? scheme.surface : Colors.transparent,
+                  borderRadius: BorderRadius.circular(13),
+                  boxShadow: selected
+                      ? [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.07),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? scheme.primary : scheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                  textAlign: TextAlign.center,
+                  child: Text(e.$2, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 }

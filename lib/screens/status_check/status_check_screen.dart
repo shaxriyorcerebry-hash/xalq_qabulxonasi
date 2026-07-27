@@ -95,9 +95,8 @@ class _StatusCheckScreenState extends State<StatusCheckScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
           decoration: BoxDecoration(
-            color: scheme.surface,
+            color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: scheme.outlineVariant),
           ),
           child: Column(
             children: [

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- Native launch fon rangi = splash gradientining yuqori rangi
+         (AppColors.navy) — ochilishda oq ekran ko'rinmasligi uchun. -->
+    <color name="launch_bg">#0E3A6B</color>
 </resources>

@@ -17,7 +17,8 @@ class AuthResult {
   });
 
   factory AuthResult.fromJson(Map<String, dynamic> j, {String? pinfl}) {
-    final user = j['user'];
+    // Login → `user`, register → `citizen`. Ikkalasi ham qo'llab-quvvatlanadi.
+    final user = j['user'] ?? j['citizen'];
     return AuthResult(
       accessToken: '${j['access_token']}',
       refreshToken: j['refresh_token'] as String?,
@@ -29,10 +30,20 @@ class AuthResult {
 }
 
 /// PINFL oldindan tekshiruv javobi (`POST /auth/pinfl/validate`).
+///
+/// `birthDate`/`gender` — PINFL'dan server ajratadi (klient ko'rsatishi mumkin,
+/// register'da qayta yuborilmaydi).
 class PinflCheck {
   final bool valid;
   final bool alreadyRegistered;
-  const PinflCheck({required this.valid, required this.alreadyRegistered});
+  final String? birthDate; // "1980-12-03"
+  final String? gender; // "male" | "female"
+  const PinflCheck({
+    required this.valid,
+    required this.alreadyRegistered,
+    this.birthDate,
+    this.gender,
+  });
 }
 
 /// Fuqaro auth — **ADR-021: faqat PINFL** (OTP ham, parol ham yo'q).
@@ -41,39 +52,46 @@ class PinflCheck {
 /// `/auth/register` · `/auth/login {pinfl}` · `/auth/refresh` ·
 /// `/auth/me` · `/auth/logout`. Eski `/auth/citizen/*` — o'chirilgan (404).
 ///
-/// ⚠️ Prod serverda hali deploy yo'q — `_live=false` da demo token qaytadi.
-/// Base URL kelgach faqat shu flag `true` qilinadi.
+/// ✅ Prod deploy tayyor (2026-07-26) — `_live=true`. `false` faqat
+/// offline/widget-test uchun qoldirilgan (demo token qaytaradi).
 class AuthApi {
   final _client = ApiClient.instance;
 
-  /// Deploy bo'lgach `true` (ApplicationsApi._live bilan birga).
-  static const bool _live = false;
+  /// Backend jonli — `ApplicationsApi._live` bilan birga.
+  static const bool _live = true;
 
-  /// `POST /auth/pinfl/validate` — checksum + ro'yxatda bormi.
+  /// `POST /auth/pinfl/validate` — checksum + ro'yxatda bormi + tug'ilgan sana/jins.
   /// Rate-limit: 10/daq → 429.
   Future<PinflCheck> validatePinfl(String pinfl) async {
     if (!_live) {
       await Future.delayed(const Duration(milliseconds: 250));
-      return const PinflCheck(valid: true, alreadyRegistered: false);
+      return const PinflCheck(valid: true, alreadyRegistered: false, birthDate: '1990-01-01', gender: 'male');
     }
     final res = await _client.dio.post('/auth/pinfl/validate', data: {'pinfl': pinfl});
     if (res.statusCode == 429) throw const ApiException('rate_limited', statusCode: 429);
+    if (res.statusCode == 422) throw const ApiException('invalid_pinfl', statusCode: 422);
     final d = res.data as Map;
     return PinflCheck(
       valid: (d['valid'] ?? false) as bool,
       alreadyRegistered: (d['already_registered'] ?? false) as bool,
+      birthDate: d['birth_date'] as String?,
+      gender: d['gender'] as String?,
     );
   }
 
   /// `POST /auth/register` — bitta so'rov → darhol token (OTP yo'q).
-  /// `409` = PINFL band → login oqimiga.
+  ///
+  /// Yashash hududi **`region_id`/`district_id`** (int, geo API'dan) bilan
+  /// yuboriladi — online murojaat shu tumanga yo'naltiriladi (2026-07-26).
+  /// Telefon **ixtiyoriy**. `409` = PINFL band → login oqimiga.
   Future<AuthResult> register({
     required String pinfl,
     required String name,
-    required String phone,
-    required String region,
-    required String district,
+    String? phone,
+    required int regionId,
+    required int districtId,
     String? mahalla,
+    String preferredLanguage = 'uz',
   }) async {
     if (!_live) {
       await Future.delayed(const Duration(milliseconds: 400));
@@ -82,10 +100,11 @@ class AuthApi {
     final res = await _client.dio.post('/auth/register', data: {
       'pinfl': pinfl,
       'full_name': name,
-      'phone': phone,
-      'region': region,
-      'district': district,
-      'mahalla': ?mahalla,
+      if (phone != null && phone.isNotEmpty) 'phone': phone,
+      'region_id': regionId,
+      'district_id': districtId,
+      if (mahalla != null && mahalla.isNotEmpty) 'mahalla': mahalla,
+      'preferred_language': preferredLanguage,
     });
     if (res.statusCode == 429) throw const ApiException('rate_limited', statusCode: 429);
     if (res.statusCode == 409) throw const ApiException('already_registered', statusCode: 409);

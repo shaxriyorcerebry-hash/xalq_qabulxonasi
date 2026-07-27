@@ -55,14 +55,25 @@ class InfoData {
       Lang.ru: 'Правила приёма граждан и необходимые документы',
       Lang.en: 'Rules for receiving citizens and required documents',
     }),
-    InfoSection('jadval', Icons.schedule_outlined, {
-      Lang.uz: 'Ish vaqti va qabul jadvali',
-      Lang.ru: 'Режим работы и график приёма',
-      Lang.en: 'Hours & reception schedule',
+    // «Ish vaqti va qabul jadvali» bo'limi olib tashlandi — ichidagi 2 bo'lim
+    // («Shaxsiy qabul» + «Sayyor qabul») asosiy ma'lumotga chiqarildi.
+    InfoSection('shaxsiy', Icons.co_present_outlined, {
+      Lang.uz: 'Shaxsiy qabul',
+      Lang.ru: 'Личный приём',
+      Lang.en: 'In-person reception',
     }, {
-      Lang.uz: "Shaxsiy murojaat qabuli va sayyor qabul bo'limlari",
-      Lang.ru: 'Личный приём граждан и выездной приём',
-      Lang.en: 'In-person and mobile reception sections',
+      Lang.uz: "Viloyat hokimi va o'rinbosarlari qabuli",
+      Lang.ru: 'Приём хокима области и его заместителей',
+      Lang.en: 'Reception by the governor and deputies',
+    }),
+    InfoSection('sayyor', Icons.tour_outlined, {
+      Lang.uz: 'Sayyor qabul',
+      Lang.ru: 'Выездной приём',
+      Lang.en: 'Mobile reception',
+    }, {
+      Lang.uz: 'Tashkilotlarning hududlardagi sayyor qabullari',
+      Lang.ru: 'Выездные приёмы организаций в районах',
+      Lang.en: 'On-site receptions across districts',
     }),
     InfoSection('faq', Icons.help_outline, {
       Lang.uz: "Ko'p beriladigan savollar",
@@ -73,10 +84,10 @@ class InfoData {
       Lang.ru: 'Ответы на самые частые вопросы',
       Lang.en: 'Answers to the most common questions',
     }),
-    InfoSection('contact', Icons.call_outlined, {
-      Lang.uz: "Bog'lanish",
-      Lang.ru: 'Контакты',
-      Lang.en: 'Contact',
+    InfoSection('contact', Icons.place_outlined, {
+      Lang.uz: "Bog'lanish va manzil",
+      Lang.ru: 'Контакты и адрес',
+      Lang.en: 'Contact & address',
     }, {
       Lang.uz: 'Manzil, telefon, ishonch telefoni va xarita',
       Lang.ru: 'Адрес, телефон, телефон доверия и карта',

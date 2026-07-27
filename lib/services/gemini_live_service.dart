@@ -12,7 +12,8 @@ import '../api/voice_api.dart';
 import '../models/models.dart';
 
 /// Ovozli suhbat holati — UI shunga qarab orb/tugmalarni chizadi.
-enum VoiceState { idle, connecting, listening, speaking, error }
+/// `thinking` — foydalanuvchi gapirib bo'ldi, javob (audio) kutilmoqda.
+enum VoiceState { idle, connecting, listening, thinking, speaking, error }
 
 /// Xato turi — UI uni foydalanuvchi tiliga o'giradi (`error` — texnik tafsilot).
 enum VoiceErrorKind {
@@ -80,6 +81,19 @@ class GeminiLiveService extends ChangeNotifier {
   static const _endSilenceMs = 900; // shuncha jimlikdan keyin navbat tugadi
   static const _minSpeechMs = 250; // shu qadar gapirmaguncha commit yo'q
 
+  /// ⚡ **Barge-in**: AI gapirayotganda ham mikrofon **ochiq** turadi — foydalanuvchi
+  /// gapni bo'lib yangi savol bera oladi. Lekin dinamikdagi ovoz mikrofonga
+  /// qaytadi, shuning uchun bu paytda **balandroq ostona** qo'llanadi: qurilma
+  /// AEC'sidan keyingi aks-sado bundan past bo'ladi, haqiqiy nutq esa o'tadi.
+  static const _bargeInThreshold = 1800; // int16 RMS (jimlik ostonasi 600)
+
+  /// Barge-in tan olinishi uchun shuncha vaqt baland nutq kerak (tasodifiy
+  /// shovqin javobni bo'lib yubormasin).
+  static const _bargeInMs = 280.0;
+
+  /// AI gapirayotganda to'plangan baland nutq davomiyligi.
+  double _bargeMs = 0;
+
   /// Nutq/jimlik hisoblagichlari (har navbatdan keyin nollanadi).
   bool _heardSpeech = false;
   double _speechMs = 0;
@@ -135,9 +149,18 @@ class GeminiLiveService extends ChangeNotifier {
 
   // ── Sessiya ──────────────────────────────────────────────────────
 
+  /// Sessiya ochilgach modelga yuboriladigan "boshlang'ich turtki" — model
+  /// foydalanuvchi gapirishidan **oldin** birinchi bo'lib gapiradi
+  /// (salomlashish yoki qisqa savol). Transkriptga tushmaydi.
+  String? _openingPrompt;
+
   /// Mikrofon ruxsati → token → WebSocket → setup → mikrofon oqimi.
-  Future<void> start({String? systemInstruction}) async {
+  ///
+  /// [openingPrompt] berilsa — sessiya tayyor bo'lishi bilan model shu
+  /// ko'rsatma asosida **birinchi bo'lib** gapiradi.
+  Future<void> start({String? systemInstruction, String? openingPrompt}) async {
     if (isActive) return;
+    _openingPrompt = openingPrompt;
     _error = null;
     _closing = false;
     _userPartial = '';
@@ -267,6 +290,20 @@ class GeminiLiveService extends ChangeNotifier {
 
     _micSub = stream.listen((chunk) {
       if (chunk.isEmpty) return;
+
+      // ⚡ AI gapirayotganda mikrofon **ochiq** (barge-in), lekin faqat
+      // haqiqiy nutq o'tkaziladi — dinamikdan qaytgan aks-sado emas.
+      if (_state == VoiceState.speaking) {
+        if (!_isBargeIn(chunk)) return; // aks-sado / jimlik → tashlab yuboriladi
+        // Foydalanuvchi gapni bo'ldi: chalinayotgan javobni darhol to'xtatamiz
+        // va navbatni unga beramiz (server ham `interrupted` yuboradi).
+        _playQueue.clear();
+        _aiPartial = '';
+        _bargeMs = 0;
+        _resetVad();
+        _setState(VoiceState.listening);
+      }
+
       // DIQQAT: eski `mediaChunks` maydoni endi qabul qilinmaydi — server
       // sessiyani 1007 kodi bilan yopadi ("media_chunks is deprecated").
       _send({
@@ -311,6 +348,8 @@ class GeminiLiveService extends ChangeNotifier {
           'realtimeInput': {'audioStreamEnd': true},
         });
         _resetVad();
+        // Javob kelguncha "o'ylayapti" — foydalanuvchi kutayotganini bilsin.
+        _setState(VoiceState.thinking);
       }
     }
   }
@@ -319,6 +358,32 @@ class GeminiLiveService extends ChangeNotifier {
     _heardSpeech = false;
     _speechMs = 0;
     _silenceMs = 0;
+  }
+
+  /// Chunk'ning RMS (o'rtacha kvadrat) balandligi — int16 shkalasida.
+  double _rms(Uint8List chunk) {
+    final samples = chunk.buffer.asInt16List(chunk.offsetInBytes, chunk.lengthInBytes ~/ 2);
+    if (samples.isEmpty) return 0;
+    var sumSq = 0.0;
+    for (final s in samples) {
+      sumSq += s.toDouble() * s;
+    }
+    return math.sqrt(sumSq / samples.length);
+  }
+
+  /// AI gapirayotganda: bu chunk **haqiqiy nutqmi** (aks-sado emas)?
+  ///
+  /// Baland ovoz `_bargeInMs` davomida davom etsagina `true` — shunda bir
+  /// lahzalik shovqin AI javobini bekorga bo'lib yubormaydi.
+  bool _isBargeIn(Uint8List chunk) {
+    final samples = chunk.lengthInBytes ~/ 2;
+    final chunkMs = samples / _micSampleRate * 1000;
+    if (_rms(chunk) >= _bargeInThreshold) {
+      _bargeMs += chunkMs;
+      return _bargeMs >= _bargeInMs;
+    }
+    _bargeMs = 0;
+    return false;
   }
 
   // ── Dinamik ──────────────────────────────────────────────────────
@@ -340,19 +405,45 @@ class GeminiLiveService extends ChangeNotifier {
 
   /// Buferi bo'shashi bilan chaqiriladi. Navbat bo'sh bo'lsa jimlik beramiz —
   /// shunda "nasos" to'xtamaydi va keyingi javob darhol chalinadi.
+  /// ⚠️ Bu **audio callback** — u har doim `feed()` bilan tugashi SHART.
+  /// Aks holda pleyer keyingi marta so'ramaydi va **ovoz butunlay o'ladi**
+  /// (jonli xato: 1-javobdan keyin faqat matn kelib, ovoz kelmay qolgan edi —
+  /// `notifyListeners()` ichidagi istisno `feed()` gacha yetkazmagan).
   void _onFeed(int remainingFrames) {
     if (_closing || !_playerReady) return;
     const chunk = _feedThreshold;
-    final List<int> out;
-    if (_playQueue.isEmpty) {
-      out = List<int>.filled(2400, 0); // ≈0.1 s jimlik
-      if (_state == VoiceState.speaking) _setState(VoiceState.listening);
-    } else {
-      final take = _playQueue.length < chunk ? _playQueue.length : chunk;
-      out = _playQueue.sublist(0, take);
-      _playQueue.removeRange(0, take);
+    List<int> out;
+    var drained = false;
+    try {
+      if (_playQueue.isEmpty) {
+        out = List<int>.filled(2400, 0); // ≈0.1 s jimlik
+        drained = _state == VoiceState.speaking;
+      } else {
+        final take = _playQueue.length < chunk ? _playQueue.length : chunk;
+        out = _playQueue.sublist(0, take);
+        _playQueue.removeRange(0, take);
+      }
+    } catch (_) {
+      out = List<int>.filled(2400, 0);
     }
-    FlutterPcmSound.feed(PcmArrayInt16.fromList(out));
+
+    // Avval ovozni uzatamiz — "nasos" hech qachon to'xtamasin.
+    try {
+      FlutterPcmSound.feed(PcmArrayInt16.fromList(out));
+    } catch (_) {
+      // Pleyer yopilgan bo'lishi mumkin — sessiya baribir davom etadi.
+    }
+
+    // Holat o'zgarishi (UI qayta chizilishi) audio callback'dan TASHQARIDA —
+    // undagi istisno ovoz oqimini buzmasin.
+    if (drained) {
+      scheduleMicrotask(() {
+        if (_closing || _state != VoiceState.speaking) return;
+        _bargeMs = 0;
+        _resetVad();
+        _setState(VoiceState.listening);
+      });
+    }
   }
 
   void _enqueueAudio(Uint8List bytes) {
@@ -383,6 +474,26 @@ class GeminiLiveService extends ChangeNotifier {
 
     if (msg.containsKey('setupComplete')) {
       _setState(VoiceState.listening);
+      // Model birinchi bo'lib gapiradi (salom / qisqa savol). Bu matn
+      // foydalanuvchi transkriptiga qo'shilmaydi — faqat turtki.
+      final opening = _openingPrompt;
+      if (opening != null && opening.isNotEmpty) {
+        _openingPrompt = null;
+        _send({
+          'clientContent': {
+            'turns': [
+              {
+                'role': 'user',
+                'parts': [
+                  {'text': opening},
+                ],
+              },
+            ],
+            'turnComplete': true,
+          },
+        });
+        _setState(VoiceState.thinking);
+      }
       return;
     }
 
@@ -435,6 +546,13 @@ class GeminiLiveService extends ChangeNotifier {
 
     if (content['turnComplete'] == true) {
       _commitTurns();
+      // Javob audiosiz tugadi (masalan server xatosi) — "o'ylayapti"da
+      // qotib qolmaymiz, tinglashga qaytamiz.
+      if (_state == VoiceState.thinking && _playQueue.isEmpty) {
+        _bargeMs = 0;
+        _resetVad();
+        _setState(VoiceState.listening);
+      }
     }
   }
 

@@ -11,6 +11,7 @@ import '../../widgets/status_meta.dart';
 import '../ariza/ariza_screen.dart';
 import '../info/info_pages.dart';
 import '../murojaat/murojaat_list_screen.dart';
+import '../profile/profile_screen.dart';
 
 /// Asosiy (dashboard) — salom + faol talon + tezkor amallar + info yorliqlari.
 class DashboardScreen extends StatelessWidget {
@@ -57,18 +58,28 @@ class DashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // Profil rasmi — doira ichida (profilда tanlanadi, lokal).
+                  // Bosilса profil ekrani ochiladi.
                   Floating(
                     amplitude: 4,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
-                      ),
-                      child: CircleAvatar(
-                        radius: 26,
-                        backgroundColor: Colors.white.withValues(alpha: 0.18),
-                        child: const Icon(Icons.person, color: Colors.white, size: 30),
+                    child: GestureDetector(
+                      onTap: app.isGuest
+                          ? null
+                          : () => Navigator.of(context)
+                              .push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1.5),
+                        ),
+                        child: app.avatarPath != null
+                            ? ProfileAvatar(path: app.avatarPath, size: 52, name: app.userName)
+                            : CircleAvatar(
+                                radius: 26,
+                                backgroundColor: Colors.white.withValues(alpha: 0.18),
+                                child: const Icon(Icons.person, color: Colors.white, size: 30),
+                              ),
                       ),
                     ),
                   ),
@@ -118,47 +129,91 @@ class DashboardScreen extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 12),
 
-        // ── Ma'lumot bo'limlari (info_kiosk home'dan, AI'siz) ──
-        FadeSlideIn(
-          delay: const Duration(milliseconds: 340),
-          child: SectionLabel(t.navInfo, icon: Icons.info_outline),
-        ),
+        // ── Ma'lumot bo'limlari — sarlavhasiz, to'g'ridan-to'g'ri ro'yxat.
+        // Minimalistik: kartasiz, chegarasiz — neytral yumaloq ikonka bloki +
+        // sarlavha + o'q. Qatorlarni bo'shliq ajratadi.
         ...InfoData.sections.indexed.map((entry) {
           final (i, s) = entry;
-          final page = InfoPage.values.firstWhere((p) => p.name == s.id);
-          return Enter3D(
-            delay: Duration(milliseconds: 390 + i * 70),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Tilt3D(
-                child: Card(
-                  child: ListTile(
-                    leading: Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(s.icon, color: scheme.primary, size: 22),
-                    ),
-                    title: Text(s.title[lang]!,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
-                    subtitle: Text(s.desc[lang]!, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => InfoPageScreen(page: page))),
-                  ),
-                ),
-              ),
+          return FadeSlideIn(
+            delay: Duration(milliseconds: 390 + i * 60),
+            begin: const Offset(0, 14),
+            child: _InfoRow(
+              icon: s.icon,
+              title: s.title[lang]!,
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => _infoDestination(s.id))),
             ),
           );
         }),
       ],
     );
+  }
+}
+
+/// Ma'lumot bo'limining bitta qatori — minimalistik ro'yxat uslubi:
+/// neytral yumaloq ikonka bloki · sarlavha · o'q. Karta, chegara va
+/// ajratgich chiziqlari yo'q — qatorlarni faqat bo'shliq ajratadi.
+class _InfoRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  const _InfoRow({required this.icon, required this.title, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, size: 24, color: scheme.onSurface.withValues(alpha: 0.85)),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(Icons.chevron_right, size: 22, color: scheme.onSurface.withValues(alpha: 0.35)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ma'lumot kartasi bosilganda ochiladigan ekran. Shaxsiy/Sayyor qabul —
+/// alohida ekranlar (avval «Ish vaqti» ichida edi, endi asosiy ma'lumotда);
+/// qolganlari umumiy `InfoPageScreen`.
+Widget _infoDestination(String id) {
+  switch (id) {
+    case 'shaxsiy':
+      return const ShaxsiyQabulScreen();
+    case 'sayyor':
+      return const SayyorQabulScreen();
+    default:
+      return InfoPageScreen(page: InfoPage.values.firstWhere((p) => p.name == id));
   }
 }
 

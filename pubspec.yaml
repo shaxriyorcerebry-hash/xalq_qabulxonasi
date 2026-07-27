@@ -44,6 +44,15 @@ dependencies:
   # QR code on the queue ticket.
   qr_flutter: ^4.1.0
 
+  # Davlat gerbi (splash medali markazi) — vektor asset, har o'lchamda aniq.
+  flutter_svg: ^2.0.10
+
+  # Murojaatga foto biriktirish + profil rasmi (kamera/galereya).
+  image_picker: ^1.1.2
+
+  # Profil rasmini doimiy papkaga saqlash (image_picker keshi tozalanadi).
+  path_provider: ^2.1.4
+
   # Sessiyani (profil, til, tema) qurilmada saqlash — ilova yopilsa yo'qolmaydi.
   shared_preferences: ^2.3.2
 

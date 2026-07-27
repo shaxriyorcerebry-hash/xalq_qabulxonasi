@@ -20,6 +20,14 @@ class SessionStore {
   static const _kLang = 'pref_lang';
   static const _kDark = 'pref_dark';
 
+  /// Ilova qulfi paroli — **qurilmada** (Keystore/Keychain) saqlanadi.
+  /// ⚠️ Backend fuqaro auth'i PINFL bilan (ADR-021), parol serverда yo'q —
+  /// bu lokal himoya qatlami.
+  static const _kPassword = 'app_password';
+
+  /// Profil rasmi — qurilmadagi fayl yo'li (lokal funksiya, serverga ketmaydi).
+  static const _kAvatar = 'profile_avatar';
+
   static SharedPreferences? _prefs;
   static const _secure = FlutterSecureStorage(
     aOptions: AndroidOptions(encryptedSharedPreferences: true),
@@ -28,6 +36,7 @@ class SessionStore {
   // Sinxron o'qish uchun kesh — init() da to'ldiriladi.
   static String? _cachedToken;
   static String? _cachedRefresh;
+  static String? _cachedPassword;
 
   /// `main()` da bir marta chaqiriladi — secure storage'dan tokenlarni
   /// keshga oladi (restore() sinxron ishlashi uchun).
@@ -36,6 +45,7 @@ class SessionStore {
     try {
       _cachedToken = await _secure.read(key: _kToken);
       _cachedRefresh = await _secure.read(key: _kRefresh);
+      _cachedPassword = await _secure.read(key: _kPassword);
     } catch (_) {
       // Secure storage ba'zi muhitlarda (masalan eski emulyator) ishlamasligi
       // mumkin — sessiya tiklanmaydi, lekin ilova yiqilmaydi.
@@ -77,6 +87,39 @@ class SessionStore {
   /// Refresh oqimi yangi token juftini saqlaydi.
   static Future<void> updateTokens({required String token, String? refreshToken}) =>
       saveSession(token: token, refreshToken: refreshToken);
+
+  // ── Ilova qulfi paroli (lokal) ─────────────────────────────────────
+  static String? get password => _cachedPassword;
+  static bool get hasPassword => (_cachedPassword ?? '').isNotEmpty;
+
+  static Future<void> savePassword(String value) async {
+    _cachedPassword = value;
+    try {
+      await _secure.write(key: _kPassword, value: value);
+    } catch (_) {
+      // Yozib bo'lmasa parol faqat shu sessiyada amal qiladi.
+    }
+  }
+
+  static Future<void> clearPassword() async {
+    _cachedPassword = null;
+    try {
+      await _secure.delete(key: _kPassword);
+    } catch (_) {}
+  }
+
+  // ── Profil rasmi (lokal fayl yo'li) ────────────────────────────────
+  static String? get avatarPath => _p?.getString(_kAvatar);
+
+  static Future<void> saveAvatar(String? path) async {
+    final p = _p;
+    if (p == null) return;
+    if (path == null) {
+      await p.remove(_kAvatar);
+    } else {
+      await p.setString(_kAvatar, path);
+    }
+  }
 
   /// Mehmon rejimi — token yo'q, lekin kirgan holat saqlanadi.
   static Future<void> saveGuest() async {

@@ -137,7 +137,6 @@ class _QabulBody extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -306,9 +305,8 @@ class _SectionButton extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
             decoration: BoxDecoration(
-              color: scheme.surface,
+              color: scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: scheme.outlineVariant),
             ),
             child: Row(
               children: [
@@ -479,7 +477,6 @@ class ShaxsiyQabulScreen extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: scheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.outlineVariant),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,7 +610,6 @@ class SayyorQabulScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: scheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(13),
-                        border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -672,9 +668,8 @@ class _OrgButton extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: scheme.surface,
+              color: scheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: scheme.outlineVariant),
             ),
             child: Row(
               children: [
@@ -775,6 +770,71 @@ class _FaqBody extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════
 // Bog'lanish
 // ════════════════════════════════════════════════════════════════════
+/// Qabulxona joylashuvi — **statik xarita rasmi** (OSM, info_kiosk'dan).
+/// Atrofdagi manzillar (ko'chalar, Prezident maktabi va h.k.) rasmda ko'rinadi.
+/// Tarmoq kutilmaydi — ilova oflaynda ham darhol ochiladi.
+class _LocationPanel extends StatelessWidget {
+  const _LocationPanel({required this.address});
+  final String address;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: SizedBox(
+        height: 230,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(AppConfig.mapAsset, fit: BoxFit.cover),
+            // Bino belgisi — rasm ichidagi aniq nisbiy nuqtada (uchi binoda).
+            Align(
+              alignment: Alignment(
+                AppConfig.mapPinX * 2 - 1,
+                AppConfig.mapPinY * 2 - 1,
+              ),
+              child: const FractionalTranslation(
+                translation: Offset(0, -0.5),
+                child: Icon(Icons.location_on, size: 46, color: Color(0xFFD11F2F), shadows: [
+                  Shadow(color: Color(0x59000000), blurRadius: 10, offset: Offset(0, 4)),
+                ]),
+              ),
+            ),
+            // Manzil chipi.
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: scheme.surface.withValues(alpha: 0.95),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [BoxShadow(color: Color(0x26062040), blurRadius: 12, offset: Offset(0, 4))],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.place_outlined, size: 18, color: scheme.primary),
+                    const SizedBox(width: 6),
+                    Text(address, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+              ),
+            ),
+            // OpenStreetMap attributsiyasi (rasm litsenziyasi talabi).
+            Positioned(
+              right: 6,
+              bottom: 2,
+              child: Text('© OpenStreetMap contributors',
+                  style: TextStyle(fontSize: 9.5, color: const Color(0xFF26415F).withValues(alpha: 0.6))),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ContactBody extends StatelessWidget {
   final Tr t;
   const _ContactBody({required this.t});
@@ -793,6 +853,9 @@ class _ContactBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
+        // ── Sputnik lokatsiya paneli (info_kiosk'dan moslashtirildi) ──
+        FadeSlideIn(child: _LocationPanel(address: AppConfig.address)),
+        const SizedBox(height: 14),
         ...rows.indexed.map((e) {
           final (i, r) = e;
           final (icon, label, value) = r;

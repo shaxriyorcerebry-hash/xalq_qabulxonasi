@@ -6,7 +6,7 @@ import 'core/session_store.dart';
 import 'core/theme.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
-import 'screens/splash_screen.dart';
+import 'splash/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,7 +54,9 @@ class _RootState extends State<_Root> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 450),
+      // Qisqa o'tish — splash logotipni allaqachon login joyiga olib kelgan,
+      // shuning uchun almashinuv sezilmasligi kerak.
+      duration: const Duration(milliseconds: 220),
       child: !_splashDone
           ? SplashScreen(
               key: const ValueKey('splash'),

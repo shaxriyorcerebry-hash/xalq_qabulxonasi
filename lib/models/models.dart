@@ -1,5 +1,66 @@
 import '../core/l10n.dart';
 
+// ── Qabul manzili (GET /kiosk/reception-points) ─────────────────────
+// «Kim oldiga kiradi» — Prezident Xalq qabulxonasi (101, prefiks P) yoki
+// Hokim qabuli (102, prefiks H). Navbat olishning BIRINCHI qadami.
+// Talon raqami/prefiksi + xona aynan shu manzildan keladi (P-001, H-001).
+class ReceptionPoint {
+  final int id;
+  final String nameUz;
+  final String nameRu;
+  final String? roomNumber;
+  final String? ticketPrefix; // "P" | "H"
+  final int sortOrder;
+
+  /// `hokim` | `prezident` — online murojaat (`POST /applications`)
+  /// `reception_target` maydoniga aynan shu yuboriladi.
+  final String? receptionTarget;
+
+  const ReceptionPoint({
+    required this.id,
+    required this.nameUz,
+    required this.nameRu,
+    this.roomNumber,
+    this.ticketPrefix,
+    this.sortOrder = 0,
+    this.receptionTarget,
+  });
+
+  String name(Lang lang) => lang == Lang.ru ? nameRu : nameUz; // en → uz
+
+  /// Backend `reception_target` bermasa — prefiksdan aniqlanadi (P → prezident).
+  String get target => receptionTarget ?? (ticketPrefix == 'P' ? 'prezident' : 'hokim');
+
+  factory ReceptionPoint.fromJson(Map<String, dynamic> j) => ReceptionPoint(
+        id: j['id'] as int,
+        nameUz: (j['name_uz'] ?? '') as String,
+        nameRu: (j['name_ru'] ?? j['name_uz'] ?? '') as String,
+        roomNumber: j['room_number']?.toString(),
+        ticketPrefix: j['ticket_prefix'] as String?,
+        sortOrder: (j['sort_order'] ?? 0) as int,
+        receptionTarget: j['reception_target'] as String?,
+      );
+}
+
+// ── Yo'nalish ichidagi masala (directions[].issues[]) ───────────────
+class Issue {
+  final int id;
+  final String nameUz;
+  final String nameRu;
+  final int sortOrder;
+
+  const Issue({required this.id, required this.nameUz, required this.nameRu, this.sortOrder = 0});
+
+  String name(Lang lang) => lang == Lang.ru ? nameRu : nameUz; // en → uz
+
+  factory Issue.fromJson(Map<String, dynamic> j) => Issue(
+        id: j['id'] as int,
+        nameUz: (j['name_uz'] ?? '') as String,
+        nameRu: (j['name_ru'] ?? j['name_uz'] ?? '') as String,
+        sortOrder: (j['sort_order'] ?? 0) as int,
+      );
+}
+
 // ── Navbat yo'nalishi (GET /kiosk/directions) ───────────────────────
 class Direction {
   final int id;
@@ -9,6 +70,10 @@ class Direction {
   final String room; // room_number
   final int sortOrder;
 
+  /// Yo'nalish ichidagi masalalar (backend `issues[]`). Bo'sh bo'lsa —
+  /// fuqaro to'g'ridan-to'g'ri navbat oladi (masala tanlanmaydi).
+  final List<Issue> issues;
+
   const Direction({
     required this.id,
     required this.nameUz,
@@ -16,6 +81,7 @@ class Direction {
     this.department,
     required this.room,
     this.sortOrder = 0,
+    this.issues = const [],
   });
 
   String name(Lang lang) => lang == Lang.ru ? nameRu : nameUz; // en → uz
@@ -27,6 +93,10 @@ class Direction {
         department: j['department'] as String?,
         room: '${j['room_number'] ?? ''}',
         sortOrder: (j['sort_order'] ?? 0) as int,
+        issues: ((j['issues'] as List?) ?? const [])
+            .map((e) => Issue.fromJson((e as Map).cast<String, dynamic>()))
+            .toList()
+          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
       );
 }
 
@@ -35,11 +105,14 @@ enum TicketStatus { issued, called, checkedIn, inService, completed, cancelled, 
 
 TicketStatus ticketStatusFrom(String? s) {
   switch (s) {
+    // `display_status` (monitor): "calling" = chaqirilmoqda, "serving" = qabulda.
     case 'called':
+    case 'calling':
       return TicketStatus.called;
     case 'checked_in':
       return TicketStatus.checkedIn;
     case 'in_service':
+    case 'serving':
       return TicketStatus.inService;
     case 'completed':
       return TicketStatus.completed;
@@ -118,6 +191,20 @@ class QueueEntry {
   final String room;
   final TicketStatus status;
   const QueueEntry({required this.number, required this.position, required this.room, required this.status});
+
+  /// `GET /monitor/queue` javobidagi bitta band.
+  /// [calling] — `calling[]` ro'yxatidan kelgan (chaqirilgan/qabulda) bo'lsa `true`.
+  factory QueueEntry.fromJson(Map<String, dynamic> j, {required bool calling}) {
+    // Yangi backend `display_status` beradi ("calling" | "serving"), aks holda
+    // xom `status` ishlatiladi; kutayotganlar uchun — `issued`.
+    final raw = (j['display_status'] ?? j['status']) as String?;
+    return QueueEntry(
+      number: '${j['ticket_number'] ?? ''}',
+      position: (j['position'] as num?)?.toInt() ?? 0,
+      room: '${j['room_number'] ?? ''}',
+      status: calling ? ticketStatusFrom(raw ?? 'called') : ticketStatusFrom(raw ?? 'issued'),
+    );
+  }
 }
 
 // ── AI (POST /avatar/ask) ───────────────────────────────────────────

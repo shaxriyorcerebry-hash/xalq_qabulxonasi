@@ -8,7 +8,6 @@ import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
 import '../../core/config.dart';
 import '../../core/qr_brightness.dart';
-import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
@@ -179,7 +178,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-      decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: scheme.outlineVariant)),
+      decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(20)),
       child: Column(
         children: [
           Icon(Icons.confirmation_number_outlined, size: 54, color: scheme.onSurface.withValues(alpha: 0.25)),
@@ -363,8 +362,48 @@ class _TicketCard extends StatelessWidget {
   }
 }
 
-class _OtherQueues extends StatelessWidget {
+/// «Qolgan navbatlar» — jonli tablo (`GET /monitor/queue`), 6 soniyada
+/// yangilanadi. Tarmoq bo'lmasa oxirgi olingan ro'yxat ko'rsatiladi.
+class _OtherQueues extends StatefulWidget {
   const _OtherQueues();
+
+  @override
+  State<_OtherQueues> createState() => _OtherQueuesState();
+}
+
+class _OtherQueuesState extends State<_OtherQueues> {
+  final _api = QueueApi();
+  Timer? _timer;
+  List<QueueEntry>? _queues;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+    _timer = Timer.periodic(ApiConfig.queuePollInterval, (_) => _refresh());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final list = await _api.getMonitorQueue();
+      if (!mounted) return;
+      setState(() {
+        _queues = list;
+        _failed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      // Avval ma'lumot olingan bo'lsa — uni saqlab qolamiz (miltillamasin).
+      setState(() => _failed = _queues == null);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -372,7 +411,29 @@ class _OtherQueues extends StatelessWidget {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
 
-    final queues = AppData.otherQueues;
+    if (_queues == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: _failed
+              ? Text(t.loadError,
+                  style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.5)))
+              : const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2)),
+        ),
+      );
+    }
+
+    final queues = _queues!;
+    if (queues.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Center(
+          child: Text(t.queueBoardEmpty,
+              style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.5))),
+        ),
+      );
+    }
+
     return Column(
       children: List.generate(queues.length, (i) {
         final q = queues[i];
@@ -387,7 +448,7 @@ class _OtherQueues extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: scheme.outlineVariant)),
+              decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
               child: Row(
                 children: [
                   Text(q.number, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),

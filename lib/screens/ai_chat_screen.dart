@@ -1,15 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../api/ai_api.dart';
 import '../core/app_state.dart';
-import '../data/app_data.dart';
-import '../data/info_data.dart';
-import '../models/models.dart';
+import '../core/l10n.dart';
+import '../services/gemini_live_service.dart';
 import '../widgets/animations.dart';
-import 'ai_voice_sheet.dart';
-import 'ariza/ariza_screen.dart';
 
+/// AI maslahatchi — **faqat ovozli** (info_kiosk «AI maslahatchi» dizayni).
+///
+/// Ekran markazida jonli, yarim-shaffof «slime» shar turadi: uni bosib gapiring,
+/// maslahatchi ovoz bilan javob beradi; suhbat sharning ostida suzuvchi matn
+/// bilan takrorlanadi. Yozishuv (matn kiritish) yo'q — oqim sof ovozli.
 class AiChatScreen extends StatefulWidget {
   const AiChatScreen({super.key});
 
@@ -17,373 +20,515 @@ class AiChatScreen extends StatefulWidget {
   State<AiChatScreen> createState() => _AiChatScreenState();
 }
 
-class _AiChatScreenState extends State<AiChatScreen> {
-  final _controller = TextEditingController();
-  final _scroll = ScrollController();
-  final _api = AiApi();
-  final List<ChatMsg> _messages = [];
-  bool _thinking = false;
+class _AiChatScreenState extends State<AiChatScreen> with SingleTickerProviderStateMixin {
+  /// 6s master soat — slime, to'lqin va uchqunlar shu siklga bog'langan.
+  late final AnimationController _clock =
+      AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  late final GeminiLiveService _live = GeminiLiveService();
+
+  /// Suhbat ochiqmi (shar bosilganda boshlanadi/tugaydi).
+  bool _active = false;
+
+  /// Shu ekranда suhbat necha marta boshlangani. Birinchisida maslahatchi
+  /// **salomlashadi**, keyingilarida faqat qisqa savol beradi (takroriy
+  /// salomlashish g'ashga tegmasin).
+  int _sessionCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _live.addListener(_onLive);
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
-    _scroll.dispose();
+    _clock.dispose();
+    _live.removeListener(_onLive);
+    _live.dispose();
     super.dispose();
   }
 
-  Future<void> _send(String text) async {
-    final trimmed = text.trim();
-    if (trimmed.isEmpty || _thinking) return;
-    final app = context.read<AppState>();
-    setState(() {
-      _messages.add(ChatMsg(fromUser: true, text: trimmed));
-      _thinking = true;
-      _controller.clear();
-    });
-    _jump();
+  void _onLive() {
+    if (mounted) setState(() {});
+  }
 
-    ChatMsg reply;
-    try {
-      // Online Gemini (lex.uz RAG).
-      final ans = await _api.ask(
-        message: trimmed,
-        apiLang: app.apiLang,
-        sessionId: app.aiSessionId,
-        history: _messages.where((m) => m.text.isNotEmpty).toList(),
+  VoiceState get _voice => _active ? _live.state : VoiceState.idle;
+
+  String _status(Tr t) {
+    if (_active && _live.state == VoiceState.error) return _errorText(t);
+    return switch (_voice) {
+      VoiceState.idle => _active ? t.aiTapToStop : t.aiTapToSpeak,
+      VoiceState.connecting => t.voiceConnecting,
+      VoiceState.listening => t.voiceListening,
+      VoiceState.thinking => t.aiThinking,
+      VoiceState.speaking => t.voiceSpeaking,
+      VoiceState.error => t.voiceError,
+    };
+  }
+
+  String _errorText(Tr t) => switch (_live.errorKind) {
+        VoiceErrorKind.micDenied => t.voiceMicDenied,
+        VoiceErrorKind.unavailable => t.voiceUnavailable,
+        VoiceErrorKind.auth => t.voiceAuthError,
+        VoiceErrorKind.generic => _live.error ?? t.voiceError,
+      };
+
+  // ── Suhbatni boshlash/tugatish ────────────────────────────────────
+
+  Future<void> _toggle(AppState app) async {
+    if (_active) {
+      await _live.stop();
+      if (!mounted) return;
+      setState(() => _active = false);
+    } else {
+      final first = _sessionCount == 0;
+      setState(() {
+        _active = true;
+        _sessionCount++;
+      });
+      await _live.start(
+        systemInstruction: _persona(app.lang),
+        openingPrompt: _opening(first),
       );
-      app.aiSessionId = ans.sessionId ?? app.aiSessionId;
-      reply = ChatMsg(fromUser: false, text: ans.answer, answer: ans);
-    } catch (_) {
-      // Tarmoq yo'q → offline fallback (so'z-mosligi).
-      reply = ChatMsg(fromUser: false, text: AiResponder.answer(trimmed, app.lang));
     }
-    if (!mounted) return;
-    setState(() {
-      _messages.add(reply);
-      _thinking = false;
-    });
-    _jump();
   }
 
-  /// Ovozli suhbat — Gemini Live. Yopilgach transkript chatga qo'shiladi,
-  /// shunda foydalanuvchi aytilganlarni keyin ham o'qiy oladi.
-  Future<void> _openVoice() async {
-    final turns = await AiVoiceSheet.show(context);
-    if (!mounted || turns == null || turns.isEmpty) return;
-    setState(() {
-      _messages.addAll(
-        turns.map((v) => ChatMsg(fromUser: v.fromUser, text: v.text)),
-      );
-    });
-    _jump();
+  /// Sessiya boshida maslahatchi birinchi bo'lib nima deydi.
+  /// Birinchi marta — salomlashadi; keyingi safar — faqat qisqa savol.
+  String _opening(bool first) => first
+      ? 'Suhbat boshlandi. Fuqaroni qisqa salomlab, nima bo\'yicha yordam bera '
+          'olishingni BITTA gapda ayt. Savol berma, ortiqcha gapirma.'
+      : 'Suhbat qayta boshlandi. Salomlashma — faqat qisqa qilib '
+          '«Qanday savolingiz bor?» ma\'nosida BITTA qisqa gap ayt.';
+
+  /// Gemini uchun rol — qisqa, og'zaki, kerak bo'lsa arizaga yo'naltiradi.
+  String _persona(Lang lang) {
+    const langName = {Lang.uz: "o'zbek", Lang.ru: 'rus', Lang.en: 'ingliz'};
+    return 'Sen — Xalq qabulxonasi ilovasining ovozli maslahatchisisan. '
+        'Fuqarolarga murojaat, ariza, navbat va davlat xizmatlari bo\'yicha '
+        'yordam berasan. Foydalanuvchi tili — ${langName[lang]}; u boshqa tilga '
+        'o\'tsa, sen ham o\'sha tilda javob ber. Javoblaring qisqa va og\'zaki '
+        'bo\'lsin (2-3 gap). Ro\'yxat yoki belgilardan foydalanma. Aniq bilmasang, '
+        'taxmin qilma — masalani rasmiy ariza orqali yuborishni taklif qil.';
   }
 
-  void _jump() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.animateTo(_scroll.position.maxScrollExtent + 120, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-      }
-    });
-  }
+  // ── Suzuvchi transkript ───────────────────────────────────────────
 
-  String _lastQuestion() {
-    for (final m in _messages.reversed) {
-      if (m.fromUser) return m.text;
+  String? get _question {
+    if (!_active) return null;
+    if (_live.userPartial.isNotEmpty) return _live.userPartial;
+    for (final turn in _live.turns.reversed) {
+      if (turn.fromUser) return turn.text;
     }
-    return '';
+    return null;
+  }
+
+  String? get _answer {
+    if (!_active) return null;
+    if (_live.aiPartial.isNotEmpty) return _live.aiPartial;
+    final last = _live.turns.isNotEmpty ? _live.turns.last : null;
+    return (last != null && !last.fromUser) ? last.text : null;
   }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = app.t;
-    final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
-    final chips = InfoData.chips[lang]!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            children: [
-              _Bubble(msg: ChatMsg(fromUser: false, text: t.aiGreeting), onAriza: null),
-              if (_messages.isEmpty) ...[
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, bottom: 8),
-                  child: Text(t.aiSuggestions, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: scheme.onSurface.withValues(alpha: 0.6))),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+    return Container(
+      // Sharni ajratib turadigan yumshoq radial fon (mavzuga mos).
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(0, -0.35),
+          radius: 1.1,
+          colors: [
+            scheme.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+            scheme.surface.withValues(alpha: 0),
+          ],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final orbSize = (math.min(box.maxWidth, box.maxHeight) * 0.60).clamp(190.0, 300.0);
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    // Tayyor savollar — ketma-ket (stagger) kirish animatsiyasi.
-                    for (var i = 0; i < chips.length; i++)
-                      FadeSlideIn(
-                        delay: Duration(milliseconds: i * 50),
-                        duration: const Duration(milliseconds: 300),
-                        begin: const Offset(0, 14),
-                        child: ActionChip(
-                          label: Text(chips[i], style: const TextStyle(fontSize: 12.5)),
-                          onPressed: () => _send(chips[i]),
-                          side: BorderSide(color: scheme.outlineVariant),
-                          backgroundColor: scheme.surface,
+                    const SizedBox(height: 28),
+                    _SlimeOrb(
+                      clock: _clock,
+                      status: _voice,
+                      size: orbSize,
+                      color: scheme.primary,
+                      onTap: () => _toggle(app),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: 34,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        child: _voice == VoiceState.listening
+                            ? _WaveBars(clock: _clock, color: scheme.primary)
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 300),
+                      child: Padding(
+                        key: ValueKey(_status(t)),
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: Text(
+                          _status(t),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17,
+                            height: 1.35,
+                            fontWeight: FontWeight.w700,
+                            color: _live.state == VoiceState.error && _active
+                                ? scheme.error
+                                : scheme.primary,
+                          ),
                         ),
                       ),
+                    ),
+                    if (_active && _live.state == VoiceState.error) ...[
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        onPressed: () => _live.start(
+                          systemInstruction: _persona(app.lang),
+                          openingPrompt: _opening(_sessionCount <= 1),
+                        ),
+                        icon: const Icon(Icons.refresh, size: 18),
+                        label: Text(t.voiceRetry),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 26),
+                      child: _ExchangeText(
+                        question: _question,
+                        answer: _answer,
+                        intro: t.aiOrbIntro,
+                        scheme: scheme,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
                   ],
                 ),
-              ],
-              // Har bir xabar pufakchasi — yumshoq fade + siljish bilan kiradi
-              // (key tufayli faqat yangi xabar animatsiya qilinadi).
-              for (var i = 0; i < _messages.length; i++)
-                FadeSlideIn(
-                  key: ValueKey('msg_$i'),
-                  begin: const Offset(0, 14),
-                  duration: const Duration(milliseconds: 300),
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: _Bubble(
-                      msg: _messages[i],
-                      onAriza: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => ArizaScreen(prefillQuestion: _lastQuestion(), aiSolution: _messages[i].text),
-                      )),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Suzuvchi transkript — panelsiz, pufaksiz: savol tinch, javob yirik matn.
+class _ExchangeText extends StatelessWidget {
+  const _ExchangeText({
+    required this.question,
+    required this.answer,
+    required this.intro,
+    required this.scheme,
+  });
+
+  final String? question;
+  final String? answer;
+  final String intro;
+  final ColorScheme scheme;
+
+  @override
+  Widget build(BuildContext context) {
+    if (question == null && answer == null) {
+      return Text(
+        intro,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 15.5, height: 1.5, color: scheme.onSurface.withValues(alpha: 0.6)),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (question != null)
+          Text(
+            '“$question”',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 15, fontStyle: FontStyle.italic, color: scheme.onSurface.withValues(alpha: 0.55)),
+          ),
+        if (question != null && answer != null) const SizedBox(height: 14),
+        if (answer != null)
+          Text(
+            answer!,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, height: 1.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+          ),
+      ],
+    );
+  }
+}
+
+/// Ekranning jonli yuragi: qatlamli yarim-shaffof bloblar chekkasi organik
+/// tebranadi. Amplituda va temp ovoz holatiga ergashadi.
+class _SlimeOrb extends StatelessWidget {
+  const _SlimeOrb({
+    required this.clock,
+    required this.status,
+    required this.size,
+    required this.color,
+    required this.onTap,
+  });
+
+  final Animation<double> clock;
+  final VoiceState status;
+  final double size;
+  final Color color;
+  final VoidCallback onTap;
+
+  IconData get _icon => switch (status) {
+        VoiceState.idle => Icons.mic_none_rounded,
+        VoiceState.connecting => Icons.wifi_tethering_rounded,
+        VoiceState.listening => Icons.mic_rounded,
+        VoiceState.thinking => Icons.auto_awesome_rounded,
+        VoiceState.speaking => Icons.graphic_eq_rounded,
+        VoiceState.error => Icons.mic_off_rounded,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Pressable(
+        pressedScale: 0.95,
+        // Shar har kadrda qayta chiziladi — qolgan ekranni band qilmasin.
+        child: RepaintBoundary(
+          child: AnimatedBuilder(
+          animation: clock,
+          builder: (context, _) {
+            final t = clock.value;
+            return SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CustomPaint(
+                    size: Size(size, size),
+                    painter: _SlimePainter(t: t, status: status, primary: color),
+                  ),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    transitionBuilder: (child, anim) =>
+                        ScaleTransition(scale: anim, child: FadeTransition(opacity: anim, child: child)),
+                    child: Icon(
+                      _icon,
+                      key: ValueKey(_icon),
+                      color: Colors.white.withValues(alpha: 0.94),
+                      size: size * 0.19,
+                      shadows: const [Shadow(color: Color(0x662563EB), blurRadius: 24)],
                     ),
                   ),
-                ),
-              if (_thinking)
-                FadeSlideIn(
-                  key: const ValueKey('thinking'),
-                  begin: const Offset(0, 14),
-                  duration: const Duration(milliseconds: 300),
-                  child: Padding(padding: const EdgeInsets.only(top: 12), child: _ThinkingBubble(label: t.aiThinking)),
-                ),
-            ],
+                ],
+              ),
+            );
+          },
           ),
         ),
-        Container(
-          padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(context).padding.bottom + 8),
-          decoration: BoxDecoration(color: scheme.surface, border: Border(top: BorderSide(color: scheme.outlineVariant))),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: _send,
-                  decoration: InputDecoration(hintText: t.aiInputHint, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
-                ),
-              ),
-              const SizedBox(width: 8),
-              // Ovozli suhbat — Gemini o'z ovozi bilan javob beradi.
-              Material(
-                color: scheme.secondary.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: _openVoice,
-                  child: Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: Icon(Icons.mic_rounded, color: scheme.secondary, size: 22),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: scheme.primary,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _send(_controller.text),
-                  child: const Padding(padding: EdgeInsets.all(13), child: Icon(Icons.send_rounded, color: Colors.white, size: 22)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _Bubble extends StatelessWidget {
-  final ChatMsg msg;
-  final VoidCallback? onAriza;
-  const _Bubble({required this.msg, this.onAriza});
+class _SlimePainter extends CustomPainter {
+  _SlimePainter({required this.t, required this.status, required this.primary});
+
+  final double t;
+  final VoiceState status;
+  final Color primary;
+
+  int get _tempo => switch (status) {
+        VoiceState.idle || VoiceState.error => 1,
+        VoiceState.connecting => 3,
+        VoiceState.listening => 2,
+        VoiceState.thinking => 3,
+        VoiceState.speaking => 4,
+      };
+
+  double get _amp => switch (status) {
+        VoiceState.idle || VoiceState.error => 0.062,
+        VoiceState.connecting => 0.070,
+        VoiceState.listening => 0.095,
+        VoiceState.thinking => 0.075,
+        VoiceState.speaking => 0.115,
+      };
+
+  Path _blob(Offset c, double r, double amp, double phase) {
+    final tt = t * _tempo;
+    final path = Path();
+    // 80 nuqta yumshoq blob uchun yetarli (140 → 80: eski qurilmalarda
+    // kadr vaqti sezilarli qisqaradi, ko'z bilan farqi bilinmaydi).
+    const n = 80;
+    for (var i = 0; i <= n; i++) {
+      final th = i / n * 2 * math.pi;
+      final w1 = math.sin(3 * th + 2 * math.pi * tt + phase);
+      final w2 = math.sin(5 * th - 2 * math.pi * 2 * tt + phase * 1.7);
+      final w3 = math.sin(2 * th + 2 * math.pi * tt + phase * 2.3);
+      final rr = r * (1 + amp * (0.55 * w1 + 0.28 * w2 + 0.35 * w3));
+      final p = c + Offset(math.cos(th), math.sin(th)) * rr;
+      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+    }
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide * 0.30;
+    final active = status != VoiceState.idle && status != VoiceState.error;
+
+    // Tinglash paytida sonar to'lqinlari.
+    if (status == VoiceState.listening) {
+      for (var i = 0; i < 3; i++) {
+        final p = (t * 2 + i / 3) % 1.0;
+        canvas.drawCircle(
+          c,
+          r * (1.15 + p * 0.55),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2
+            ..color = const Color(0xFF7FB2E8).withValues(alpha: (1 - p) * 0.36),
+        );
+      }
+    }
+
+    final front = _blob(c, r, _amp, 0);
+
+    canvas.drawPath(
+      front,
+      Paint()
+        ..color = primary.withValues(alpha: active ? 0.50 : 0.34)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.28),
+    );
+
+    canvas.drawPath(
+      _blob(c, r * 1.12, _amp * 1.25, math.pi / 2),
+      Paint()..color = const Color(0xFF7FB2E8).withValues(alpha: 0.16),
+    );
+    canvas.drawPath(
+      _blob(c, r * 1.05, _amp * 1.1, math.pi),
+      Paint()..color = const Color(0xFF60A5FA).withValues(alpha: 0.20),
+    );
+
+    canvas.drawPath(
+      front,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.32, -0.38),
+          colors: [
+            const Color(0xFF9DC6F5).withValues(alpha: 0.72),
+            primary.withValues(alpha: 0.46),
+            const Color(0xFF16346E).withValues(alpha: 0.58),
+          ],
+          stops: const [0.0, 0.55, 1.0],
+        ).createShader(Rect.fromCircle(center: c, radius: r * 1.25)),
+    );
+
+    canvas.drawPath(
+      front,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = Colors.white.withValues(alpha: 0.40),
+    );
+
+    // "Ho'l" ko'rinish uchun suzuvchi yorug'lik dog'lari.
+    final hi = c +
+        Offset(
+          -r * 0.34 + math.sin(2 * math.pi * t) * r * 0.06,
+          -r * 0.40 + math.cos(2 * math.pi * t) * r * 0.05,
+        );
+    canvas.drawCircle(
+      hi,
+      r * 0.30,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.22)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.16),
+    );
+    canvas.drawCircle(
+      hi + Offset(r * 0.10, r * 0.06),
+      r * 0.10,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.38)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.05),
+    );
+
+    // Tana atrofida sekin aylanuvchi uchta uchqun.
+    const sparks = [
+      (rf: 1.30, speed: 1, phase: 0.0, size: 4.5, color: Color(0xFFB4D2F5)),
+      (rf: 1.22, speed: -1, phase: 2.1, size: 3.5, color: Color(0xFF9CC8F0)),
+      (rf: 1.38, speed: 1, phase: 4.2, size: 3.0, color: Color(0xFFE8D5A2)),
+    ];
+    for (final s in sparks) {
+      final ang = 2 * math.pi * t * s.speed * _tempo + s.phase;
+      final p = c + Offset(math.cos(ang), math.sin(ang)) * r * s.rf;
+      canvas.drawCircle(p, s.size + 2.5, Paint()..color = s.color.withValues(alpha: 0.30));
+      canvas.drawCircle(p, s.size, Paint()..color = s.color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SlimePainter old) => old.t != t || old.status != status;
+}
+
+/// Shar ostidagi ingichka jonli ekvalayzer — «eshityapman» paytida.
+class _WaveBars extends StatelessWidget {
+  const _WaveBars({required this.clock, required this.color});
+
+  final Animation<double> clock;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
-    final t = app.t;
-    final scheme = Theme.of(context).colorScheme;
-    final fromUser = msg.fromUser;
-    final ans = msg.answer;
-
-    return Row(
-      mainAxisAlignment: fromUser ? MainAxisAlignment.end : MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (!fromUser) ...[
-          CircleAvatar(radius: 15, backgroundColor: scheme.primary.withValues(alpha: 0.12), child: Icon(Icons.smart_toy, size: 17, color: scheme.primary)),
-          const SizedBox(width: 8),
-        ],
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: clock,
+        builder: (context, _) {
+          final t = clock.value;
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                decoration: BoxDecoration(
-                  color: fromUser ? scheme.primary : scheme.surface,
-                  borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(16),
-                    topRight: const Radius.circular(16),
-                    bottomLeft: Radius.circular(fromUser ? 16 : 4),
-                    bottomRight: Radius.circular(fromUser ? 4 : 16),
-                  ),
-                  border: fromUser ? null : Border.all(color: scheme.outlineVariant),
-                ),
-                child: Text(msg.text, style: TextStyle(fontSize: 14, height: 1.4, color: fromUser ? Colors.white : scheme.onSurface)),
-              ),
-              if (ans != null) ...[
-                // Manbalar
-                if (ans.citations.isNotEmpty) _Citations(citations: ans.citations, label: t.aiSources),
-                // Yo'naltirish → ariza
-                if (ans.routing.shouldRoute && onAriza != null) ...[
-                  const SizedBox(height: 8),
-                  _RouteCard(reason: ans.routing.directionName ?? t.aiRouteHint, btn: t.aiRouteBtn, onTap: onAriza!),
-                ],
-                // Disclaimer
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 13, color: scheme.onSurface.withValues(alpha: 0.4)),
-                    const SizedBox(width: 5),
-                    Flexible(child: Text(ans.disclaimer ?? t.aiDisclaimer, style: TextStyle(fontSize: 10.5, fontStyle: FontStyle.italic, color: scheme.onSurface.withValues(alpha: 0.45)))),
-                  ],
-                ),
+              for (var i = 0; i < 18; i++) ...[
+                if (i > 0) const SizedBox(width: 3.5),
+                _bar(i, t),
               ],
             ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Citations extends StatelessWidget {
-  final List<Citation> citations;
-  final String label;
-  const _Citations({required this.citations, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.menu_book_outlined, size: 14, color: scheme.primary),
-              const SizedBox(width: 6),
-              Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: scheme.primary)),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ...citations.map((c) => Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(c.title, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    if (c.snippet.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(c.snippet, style: TextStyle(fontSize: 12, height: 1.35, color: scheme.onSurface.withValues(alpha: 0.7))),
-                    ],
-                  ],
-                ),
-              )),
-        ],
+          );
+        },
       ),
     );
   }
-}
 
-class _RouteCard extends StatelessWidget {
-  final String reason;
-  final String btn;
-  final VoidCallback onTap;
-  const _RouteCard({required this.reason, required this.btn, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _bar(int i, double t) {
+    // Har chiziqqa aniqlangan (deterministik) o'ziga xos amplituda va tezlik.
+    final u = (math.sin(i * 12.9898) * 43758.5453).abs() % 1.0;
+    final amp = 0.35 + 0.65 * u;
+    final cycles = 6 + (u * 5).round();
+    final h = 4 + 20 * amp * math.sin(2 * math.pi * (t * cycles + i * 0.13)).abs();
     return Container(
-      padding: const EdgeInsets.all(12),
+      width: 3.5,
+      height: h,
       decoration: BoxDecoration(
-        color: scheme.secondary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.secondary.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(2),
+        color: Color.lerp(color.withValues(alpha: 0.5), color, amp),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.support_agent, size: 16, color: scheme.secondary),
-              const SizedBox(width: 8),
-              Flexible(child: Text(reason, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.8)))),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(42), backgroundColor: scheme.secondary),
-              icon: const Icon(Icons.edit_note, size: 18),
-              label: Text(btn),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ThinkingBubble extends StatelessWidget {
-  final String label;
-  const _ThinkingBubble({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        CircleAvatar(radius: 15, backgroundColor: scheme.primary.withValues(alpha: 0.12), child: Icon(Icons.smart_toy, size: 17, color: scheme.primary)),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: scheme.outlineVariant)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary)),
-              const SizedBox(width: 10),
-              Text(label, style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6))),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

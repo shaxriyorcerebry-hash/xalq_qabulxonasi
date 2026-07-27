@@ -4,6 +4,10 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AI maslahatchi bilan ovozli suhbatlashish uchun mikrofon kerak.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Murojaatga foto biriktirish va profil rasmini olish uchun kamera kerak.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Murojaatga foto biriktirish va profil rasmini tanlash uchun galereya kerak.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

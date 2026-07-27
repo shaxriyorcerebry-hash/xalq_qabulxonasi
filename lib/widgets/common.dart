@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -18,7 +20,6 @@ class LanguageSwitch extends StatelessWidget {
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -159,6 +160,64 @@ class BrandLogo extends StatelessWidget {
           child: const Icon(Icons.account_balance, color: Colors.white),
         ),
       ),
+    );
+  }
+}
+
+/// Profil rasmi — doira ichida. Rasm bo'lmasa ism bosh harflari ko'rsatiladi.
+///
+/// Rasm **lokal** fayl (qurilmada saqlanadi, serverga yuborilmaydi).
+class ProfileAvatar extends StatelessWidget {
+  final String? path;
+  final double size;
+  final String? name;
+
+  const ProfileAvatar({super.key, required this.path, this.size = 44, this.name});
+
+  /// Ismdan bosh harflar (masalan "Valiyev Ali" → "VA").
+  String get _initials {
+    final parts = (name ?? '').trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) return parts.first.characters.take(1).toString().toUpperCase();
+    return (parts[0].characters.take(1).toString() + parts[1].characters.take(1).toString()).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final file = path == null ? null : File(path!);
+    final hasImage = file != null && file.existsSync();
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: scheme.primary.withValues(alpha: 0.12),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.35), width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      child: hasImage
+          ? Image.file(
+              file,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              // Xotira uchun: rasm ekrandagi o'lchamda dekodlanadi.
+              cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
+              errorBuilder: (_, _, _) => Icon(Icons.person, size: size * 0.55, color: scheme.primary),
+            )
+          : (_initials.isEmpty
+              ? Icon(Icons.person, size: size * 0.55, color: scheme.primary)
+              : Text(
+                  _initials,
+                  style: TextStyle(
+                    fontSize: size * 0.36,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.primary,
+                  ),
+                )),
     );
   }
 }

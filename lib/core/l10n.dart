@@ -126,6 +126,44 @@ class Tr {
       ]);
   String get phoneInvalid => _p(const ['Telefon raqamini to\'g\'ri kiriting', 'Введите корректный номер', 'Enter a valid phone number']);
 
+  // ── Ro'yxat sehrgari (multi-step, 2026-07-26) ───────────────────
+  String stepOf(int cur, int total) => '$cur / $total';
+  String get stepIdentity => _p(const ['Shaxsni tasdiqlash', 'Подтверждение личности', 'Identity']);
+  String get stepPersonal => _p(const ['Shaxsiy ma\'lumotlar', 'Личные данные', 'Personal details']);
+  String get stepAddress => _p(const ['Yashash manzili', 'Адрес проживания', 'Residence']);
+  String get stepConfirm => _p(const ['Tasdiqlash', 'Подтверждение', 'Confirm']);
+  String get pinflCheckBtn => _p(const ['Tekshirish', 'Проверить', 'Verify']);
+  String get pinflStepHint => _p(const [
+        'JSHSHIR (14 raqam) kiriting — biz uni tekshirib, tug\'ilgan sana va jinsingizni aniqlaymiz',
+        'Введите ЖШШИР (14 цифр) — мы проверим и определим дату рождения и пол',
+        'Enter your PINFL (14 digits) — we verify it and detect your birth date and gender',
+      ]);
+  String get pinflVerified => _p(const ['JSHSHIR tasdiqlandi', 'ЖШШИР подтверждён', 'PINFL verified']);
+  String get birthDateLabel => _p(const ['Tug\'ilgan sana', 'Дата рождения', 'Birth date']);
+  String get genderLabel => _p(const ['Jinsi', 'Пол', 'Gender']);
+  String get genderMale => _p(const ['Erkak', 'Мужской', 'Male']);
+  String get genderFemale => _p(const ['Ayol', 'Женский', 'Female']);
+  String get phoneOptionalLabel => _p(const ['Telefon (ixtiyoriy)', 'Телефон (необязательно)', 'Phone (optional)']);
+  String get geoRoutingNote => _p(const [
+        'Online murojaatlaringiz aynan shu tumanga — mas\'ul hokim/xodimga yuboriladi',
+        'Ваши онлайн-обращения будут направлены именно в этот район — ответственному',
+        'Your online appeals will be routed to this district\'s responsible official',
+      ]);
+  String get geoLoadError => _p(const [
+        'Hududlarni yuklab bo\'lmadi. Internetni tekshirib qayta urining',
+        'Не удалось загрузить регионы. Проверьте интернет и повторите',
+        'Could not load regions. Check your connection and retry',
+      ]);
+  String get reviewTitle => _p(const ['Ma\'lumotlaringizni tekshiring', 'Проверьте свои данные', 'Review your details']);
+  String get submitRegister => _p(const ['Ro\'yxatdan o\'tish', 'Зарегистрироваться', 'Create account']);
+  String get alreadyRegTitle => _p(const ['Bu JSHSHIR ro\'yxatda bor', 'ЖШШИР уже зарегистрирован', 'PINFL already registered']);
+  String get alreadyRegBody => _p(const [
+        'Bu JSHSHIR bilan hisob allaqachon mavjud. Kirish sahifasiga o\'tasizmi?',
+        'С этим ЖШШИР уже есть аккаунт. Перейти ко входу?',
+        'An account with this PINFL already exists. Go to sign in?',
+      ]);
+  String get goToLogin => _p(const ['Kirishga o\'tish', 'Перейти ко входу', 'Go to sign in']);
+
   // ── Bottom navigation ───────────────────────────────────────────
   String get navInfo => _p(const ["Ma'lumot", 'Информация', 'Info']);
   String get navGetQueue => _p(const ['Navbat olish', 'Взять талон', 'Get ticket']);
@@ -142,7 +180,7 @@ class Tr {
   String get drawerBolimlar => _p(const ["Bo'limlar va xodimlar", 'Отделы и сотрудники', 'Departments']);
   String get drawerXizmatlar => _p(const ['Xizmatlar', 'Услуги', 'Services']);
   String get drawerFaq => _p(const ['Ko\'p beriladigan savollar', 'Частые вопросы', 'FAQ']);
-  String get drawerContact => _p(const ["Bog'lanish", 'Контакты', 'Contact']);
+  String get drawerContact => _p(const ["Bog'lanish va manzil", 'Контакты и адрес', 'Contact & address']);
   String get language => _p(const ['Til', 'Язык', 'Language']);
   String get theme => _p(const ['Ko\'rinish', 'Тема', 'Appearance']);
   String get darkMode => _p(const ['Tungi rejim', 'Тёмная тема', 'Dark mode']);
@@ -254,6 +292,13 @@ class Tr {
   String get aiInputHint => _p(const ['Savolingizni yozing…', 'Введите вопрос…', 'Type your question…']);
   String get aiThinking => _p(const ["O'ylayapti…", 'Думает…', 'Thinking…']);
   String get aiSuggestions => _p(const ['Tayyor savollar', 'Готовые вопросы', 'Suggested questions']);
+  String get aiTapToSpeak => _p(const ['Gapirish uchun sharni bosing', 'Нажмите на сферу, чтобы говорить', 'Tap the orb to speak']);
+  String get aiTapToStop => _p(const ['Tugatish uchun bosing', 'Нажмите, чтобы завершить', 'Tap to stop']);
+  String get aiOrbIntro => _p(const [
+        'Savolingizni ovoz bilan bering yoki pastdan yozing — murojaat, ariza, navbat va davlat xizmatlari bo\'yicha yordam beraman',
+        'Задайте вопрос голосом или напишите ниже — помогу по обращениям, заявлениям, очереди и госуслугам',
+        'Ask by voice or type below — I help with appeals, applications, queue and public services',
+      ]);
   String get aiOffline => _p(const [
         "Kechirasiz, bu savolga aniq javobim yo'q. Iltimos, boshqacha so'rang yoki ishonch telefoni 1000 ga qo'ng'iroq qiling.",
         'Извините, у меня нет точного ответа. Переформулируйте вопрос или позвоните на 1000.',
@@ -303,8 +348,121 @@ class Tr {
         'Выберите направление и получите талон',
         'Choose a direction and get your ticket',
       ]);
+  // ── Parol (ilova qulfi — lokal) ─────────────────────────────────
+  String get passwordTooShort => _p(const [
+        'Parol kamida 4 ta belgidan iborat bo\'lsin',
+        'Пароль должен содержать минимум 4 символа',
+        'The password must be at least 4 characters',
+      ]);
+  String get passwordWrong => _p(const ['Parol noto\'g\'ri', 'Неверный пароль', 'Incorrect password']);
+  String get passwordRepeat => _p(const ['Parolni takrorlang', 'Повторите пароль', 'Repeat password']);
+  String get passwordMismatch => _p(const [
+        'Parollar mos kelmadi',
+        'Пароли не совпадают',
+        'The passwords do not match',
+      ]);
+  String get passwordCurrent => _p(const ['Joriy parol', 'Текущий пароль', 'Current password']);
+  String get passwordNew => _p(const ['Yangi parol', 'Новый пароль', 'New password']);
+  String get passwordChanged => _p(const ['Parol o\'zgartirildi', 'Пароль изменён', 'Password changed']);
+  String get passwordHintLocal => _p(const [
+        'Parol shu qurilmada saqlanadi va ilovaga kirishni himoyalaydi',
+        'Пароль хранится на этом устройстве и защищает вход в приложение',
+        'The password is stored on this device and protects app access',
+      ]);
+
+  // ── Profil ──────────────────────────────────────────────────────
+  String get profileTitle => _p(const ['Profil', 'Профиль', 'Profile']);
+  String get profileSubtitle => _p(const [
+        'Shaxsiy ma\'lumotlar, hudud va parol',
+        'Личные данные, регион и пароль',
+        'Personal details, region and password',
+      ]);
+  String get profilePhoto => _p(const ['Profil rasmi', 'Фото профиля', 'Profile photo']);
+  String get profilePhotoRemove => _p(const ['Rasmni olib tashlash', 'Удалить фото', 'Remove photo']);
+  String get profileSaved => _p(const ['Saqlandi', 'Сохранено', 'Saved']);
+  String get changePassword => _p(const ['Parolni o\'zgartirish', 'Изменить пароль', 'Change password']);
+  String get save => _p(const ['Saqlash', 'Сохранить', 'Save']);
+
+  // ── Fayl biriktirish ────────────────────────────────────────────
+  String get attachCamera => _p(const ['Kameradan olish', 'Снять камерой', 'Take a photo']);
+  String get attachGallery => _p(const ['Galereyadan tanlash', 'Выбрать из галереи', 'Choose from gallery']);
+  String get fileTooLarge => _p(const [
+        'Fayl hajmi 10 MB dan oshmasin',
+        'Размер файла не должен превышать 10 МБ',
+        'The file must not exceed 10 MB',
+      ]);
+  String get fileFailed => _p(const [
+        'Faylni tanlab bo\'lmadi',
+        'Не удалось выбрать файл',
+        'Could not select the file',
+      ]);
+
+  // ── Xatolar (fuqaroga tushunarli) ───────────────────────────────
+  String get titleTooShort => _p(const [
+        'Sarlavha kamida 3 ta belgidan iborat bo\'lsin',
+        'Заголовок должен содержать минимум 3 символа',
+        'The title must be at least 3 characters',
+      ]);
+  String get bodyTooShort => _p(const [
+        'Murojaat matni kamida 5 ta belgidan iborat bo\'lsin',
+        'Текст обращения должен содержать минимум 5 символов',
+        'The appeal text must be at least 5 characters',
+      ]);
+  String get validationFailed => _p(const [
+        'Ma\'lumotlar to\'liq yoki to\'g\'ri emas — tekshirib qayta yuboring',
+        'Данные неполные или некорректны — проверьте и отправьте снова',
+        'The data is incomplete or invalid — check it and try again',
+      ]);
+  String get serverError => _p(const [
+        'Serverda xatolik yuz berdi. Birozdan so\'ng qayta urinib ko\'ring',
+        'Произошла ошибка на сервере. Повторите попытку позже',
+        'A server error occurred. Please try again later',
+      ]);
+  String get sessionExpired => _p(const [
+        'Sessiya muddati tugadi — qaytadan kiring',
+        'Сессия истекла — войдите заново',
+        'Your session has expired — please sign in again',
+      ]);
+
+  // ── Ariza (online murojaat) ─────────────────────────────────────
+  String get arizaTargetLabel => _p(const ['Kimga murojaat', 'Кому обращение', 'Addressed to']);
+  String get arizaTargetTitle => _p(const ['Kimga murojaat qilasiz?', 'Кому вы обращаетесь?', 'Who are you addressing?']);
+  String get arizaTargetHint => _p(const [
+        'Hokim yoki Prezident Xalq qabulxonasi',
+        'Хоким или Народная приёмная Президента',
+        'The governor or the Presidential Public Reception',
+      ]);
+  String get arizaRoutingNote => _p(const [
+        'Murojaatingiz ro\'yxatdan o\'tishda tanlangan yashash tumaningizga — mas\'ul xodimga yuboriladi',
+        'Ваше обращение будет направлено в район проживания, указанный при регистрации, — ответственному сотруднику',
+        'Your appeal is routed to the district you selected at registration — to the responsible officer',
+      ]);
+
+  String get queueBoardEmpty => _p(const [
+        'Hozircha navbatda hech kim yo\'q',
+        'Сейчас в очереди никого нет',
+        'No one is in the queue right now',
+      ]);
+  String get selectReceptionPoint => _p(const ['Kim qabuliga kirasiz?', 'К кому на приём?', 'Whose reception?']);
+  String get selectReceptionHint => _p(const [
+        'Avval qaysi qabulxonaga murojaat qilishingizni tanlang',
+        'Сначала выберите, в какую приёмную вы обращаетесь',
+        'First choose which reception you are applying to',
+      ]);
   String get selectDirection => _p(const ["Yo'nalishni tanlang", 'Выберите направление', 'Select a direction']);
+  String get selectIssue => _p(const ['Masalangizni tanlang', 'Выберите ваш вопрос', 'Select your issue']);
+  String get otherIssue => _p(const ["Boshqa masala (ro'yxatda yo'q)", 'Другой вопрос (нет в списке)', 'Other issue (not listed)']);
+  String get change => _p(const ["O'zgartirish", 'Изменить', 'Change']);
   String get getTicketBtn => _p(const ['Navbat olish', 'Получить талон', 'Get ticket']);
+  // Navbat olish — tanlov maydonlari (qisqa yorliqlar)
+  String get receptionLabel => _p(const ['Qabul manzili', 'Место приёма', 'Reception point']);
+  String get directionLabel => _p(const ["Yo'nalish", 'Направление', 'Direction']);
+  String get issueLabel => _p(const ['Masala', 'Вопрос', 'Issue']);
+  String get queueFlowHint => _p(const [
+        'Uch qadamni to\'ldiring — talon darhol beriladi',
+        'Заполните три шага — талон выдаётся сразу',
+        'Complete three steps — the ticket is issued instantly',
+      ]);
   String get yourTicket => _p(const ['Sizning taloningiz', 'Ваш талон', 'Your ticket']);
   String get ticketNumber => _p(const ['Navbat raqami', 'Номер талона', 'Ticket number']);
   String get direction => _p(const ["Yo'nalish", 'Направление', 'Direction']);

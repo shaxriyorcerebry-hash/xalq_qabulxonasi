@@ -1,6 +1,15 @@
+import 'package:dio/dio.dart';
+
 import '../data/app_data.dart';
 import '../models/models.dart';
 import 'api_client.dart';
+
+/// Murojaat yaratilgandan keyingi natija — `id` fayl biriktirish uchun kerak.
+class SubmitResult {
+  final int? id;
+  final String number; // XQ-2026-NNNNNN
+  const SubmitResult({required this.id, required this.number});
+}
 
 /// Fuqaro murojaati bo'yicha topilgan dublikat (ADR-018 dedup).
 class DuplicateHit {
@@ -43,22 +52,15 @@ class ApplicationsApi {
   /// `mobile` → tuman/shahar · `kiosk` → viloyat. Ilova doim `mobile` yuboradi.
   static const String source = 'mobile';
 
-  /// ADR-018 — yangi murojaat yuborishdan oldin shu mahalla+kategoriya
-  /// bo'yicha ochiq murojaat bor-yo'qligini tekshiradi.
-  /// `null` → dublikat yo'q, oddiy yuborish davom etadi.
-  Future<DuplicateHit?> checkDuplicate({
-    required String categoryId,
-    String? mahalla,
-    required String district,
-  }) async {
+  /// ADR-018 — yangi murojaat yuborishdan oldin shu yo'nalish bo'yicha ochiq
+  /// murojaat bor-yo'qligini tekshiradi. Hudud serverда fuqaro profilidan
+  /// olinadi. `null` → dublikat yo'q, oddiy yuborish davom etadi.
+  Future<DuplicateHit?> checkDuplicate({required int directionId}) async {
     if (!_live) return null; // demo — dedup tekshiruvi o'tkazib yuboriladi
 
     try {
       final res = await _client.dio.get('/applications/check-duplicate', queryParameters: {
-        // Jonli kategoriya `id` int; statik demo id ('utilities') bo'lsa xom holicha.
-        'category_id': int.tryParse(categoryId) ?? categoryId,
-        'district': district,
-        'mahalla': ?mahalla,
+        'direction_id': directionId,
       });
       final data = res.data;
       if (res.statusCode == 200 && data is Map && data['id'] != null) {
@@ -87,11 +89,15 @@ class ApplicationsApi {
   }
 
   /// Murojaat yuboradi va murojaat raqamini (`XQ-2026-NNNNNN`) qaytaradi.
-  Future<String> submit({
-    required String categoryId,
-    required String region,
-    required String district,
-    String? mahalla,
+  ///
+  /// Shartnoma (2026-07-26): `{direction_id, issue_id?, reception_target,
+  /// title, body, source:"mobile"}`. **Hudud yuborilmaydi** — backend uni
+  /// fuqaro profilidan (register'da tanlangan tuman) oladi va o'sha tuman
+  /// hokimi/mas'uliga yo'naltiradi.
+  Future<SubmitResult> submit({
+    required int directionId,
+    int? issueId,
+    required String receptionTarget, // hokim | prezident
     required String title,
     required String body,
     required String priority, // normal | urgent | critical
@@ -101,25 +107,53 @@ class ApplicationsApi {
   }) async {
     if (_live) {
       final res = await _client.dio.post('/applications', data: {
-        'category_id': int.tryParse(categoryId) ?? categoryId,
-        'region': region,
-        'district': district,
-        'mahalla': mahalla,
+        'direction_id': directionId,
+        'issue_id': ?issueId,
+        'reception_target': receptionTarget,
         'title': title,
         'body': body,
         'priority': priority,
-        'attachments': attachments,
-        'ai_solution': aiSolution,
+        if (attachments.isNotEmpty) 'attachments': attachments,
+        'ai_solution': ?aiSolution,
         'language': apiLang,
         'source': source, // ADR-019 — online → tuman darajasi
       });
-      return '${(res.data as Map)['number']}';
+      final data = res.data;
+      if ((res.statusCode == 200 || res.statusCode == 201) && data is Map && data['number'] != null) {
+        return SubmitResult(
+          id: (data['id'] as num?)?.toInt(),
+          number: '${data['number']}',
+        );
+      }
+      throw ApiException('${res.data}', statusCode: res.statusCode);
     }
 
     // Demo — tarmoqqa chiqmasdan raqam generatsiya qilinadi.
     await Future.delayed(const Duration(milliseconds: 700));
     final seq = DateTime.now().millisecondsSinceEpoch % 1000000;
-    return 'XQ-2026-${seq.toString().padLeft(6, '0')}';
+    return SubmitResult(id: null, number: 'XQ-2026-${seq.toString().padLeft(6, '0')}');
+  }
+
+  /// `POST /applications/{id}/attachments` — foto/hujjat biriktirish
+  /// (multipart, maks **10 MB**, MIME: rasm/pdf). Izoh majburiy emas.
+  ///
+  /// Bitta fayl yuklanmasa ham murojaat allaqachon yaratilgan bo'ladi —
+  /// shuning uchun xato yutiladi va `false` qaytadi (fuqaro to'xtatilmaydi).
+  Future<bool> uploadAttachment(int applicationId, String filePath) async {
+    if (!_live) {
+      await Future.delayed(const Duration(milliseconds: 300));
+      return true;
+    }
+    try {
+      final name = filePath.split(RegExp(r'[/\\]')).last;
+      final form = FormData.fromMap({
+        'file': await MultipartFile.fromFile(filePath, filename: name),
+      });
+      final res = await _client.dio.post('/applications/$applicationId/attachments', data: form);
+      return res.statusCode == 200 || res.statusCode == 201;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ── Murojaat hayot sikli (base URL kelgach `_live=true` bilan jonli) ──
