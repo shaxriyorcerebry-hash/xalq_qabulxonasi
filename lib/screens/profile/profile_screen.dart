@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import '../../api/api_client.dart';
+import '../../api/auth_api.dart';
 import '../../api/geo_api.dart';
 import '../../core/app_state.dart';
 import '../../widgets/animations.dart';
@@ -16,7 +18,8 @@ import '../../widgets/picker_sheet.dart';
 /// • **Profil rasmi** — lokal funksiya: qurilmada saqlanadi, serverga
 ///   yuborilmaydi; asosiy ekrandagi kartada doira ichida ko'rinadi.
 /// • **Hudud** — jonli geo API (`/geo/regions`, `/geo/districts`).
-/// • **Parol** — qurilmadagi ilova qulfi (backend fuqaro auth'i PINFL bilan).
+/// • **Parol** — serverda (`/auth/change-password`); qurilmadagi nusxa —
+///   ilovani qayta ochishdagi tezkor qulf.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -33,24 +36,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
   GeoPlace? _district;
   bool _loadingGeo = true;
 
+  /// Serverdagi profil — hudud tanlovi shundan tiklanadi.
+  CitizenProfile? _profile;
+
+  /// Hudud serverga saqlanmoqda (indikator + takroriy bosishni to'sish).
+  bool _savingGeo = false;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRegions());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Profil + hududlar. Avval `GET /auth/me` — shunda fuqaro ilgari
+  /// tanlagan viloyat/tuman ekranda **tanlangan holda** ochiladi.
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    if (!app.isGuest) {
+      try {
+        _profile = await AuthApi().me();
+      } catch (_) {
+        // Profil olinmasa ham hudud ro'yxati ko'rsatiladi.
+      }
+    }
+    await _loadRegions();
   }
 
   Future<void> _loadRegions() async {
     try {
       final list = await _geo.regions();
       if (!mounted) return;
+      final savedRegion = _profile?.regionId;
       setState(() {
         _regions = list;
         _loadingGeo = false;
-        if (list.length == 1) {
-          _region = list.first;
-          _loadDistricts(list.first.id);
-        }
+        // Profildagi viloyat, aks holda yagona variant.
+        _region = _firstWhereOrNull(list, (r) => r.id == savedRegion) ??
+            (list.length == 1 ? list.first : null);
       });
+      if (_region != null) await _loadDistricts(_region!.id);
     } catch (_) {
       if (mounted) setState(() => _loadingGeo = false);
     }
@@ -59,9 +83,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadDistricts(int regionId) async {
     try {
       final list = await _geo.districts(regionId);
-      if (mounted) setState(() => _districts = list);
+      if (!mounted) return;
+      final savedDistrict = _profile?.districtId;
+      setState(() {
+        _districts = list;
+        _district = _firstWhereOrNull(list, (d) => d.id == savedDistrict);
+      });
     } catch (_) {
       if (mounted) setState(() => _districts = const []);
+    }
+  }
+
+  static GeoPlace? _firstWhereOrNull(List<GeoPlace> list, bool Function(GeoPlace) test) {
+    for (final e in list) {
+      if (test(e)) return e;
+    }
+    return null;
+  }
+
+  /// Hudud tanlovini **serverga** saqlaydi (`PATCH /auth/me`) — murojaat
+  /// aynan shu tumanga yo'naltirilgani uchun bu profilning bir qismi.
+  Future<void> _saveGeo(AppState app) async {
+    if (app.isGuest || _region == null || _district == null) return;
+    setState(() => _savingGeo = true);
+    try {
+      final updated = await AuthApi().updateMe(
+        regionId: _region!.id,
+        districtId: _district!.id,
+      );
+      if (!mounted) return;
+      setState(() {
+        _profile = updated ?? _profile;
+        _savingGeo = false;
+      });
+      _snack(app.t.saved);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _savingGeo = false);
+      _snack(app.t.networkError);
     }
   }
 
@@ -167,7 +226,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _district = null;
       _districts = const [];
     });
-    _loadDistricts(_region!.id);
+    await _loadDistricts(_region!.id);
+    // Viloyat almashgach tuman qayta tanlanadi — saqlash o'shanda bo'ladi.
   }
 
   Future<void> _pickDistrict(AppState app) async {
@@ -187,6 +247,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (res == null || !mounted) return;
     setState(() => _district = _districts[res]);
+    // Tuman — murojaat yo'naltiriladigan yakuniy qiymat; serverga saqlanadi.
+    await _saveGeo(app);
   }
 
   // ── Parol ─────────────────────────────────────────────────────────
@@ -247,9 +309,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       app.userName ?? t.guestBtn,
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                     ),
-                    if (app.pinfl != null) ...[
+                    if (app.passport != null) ...[
                       const SizedBox(height: 3),
-                      Text('PINFL: ${app.pinfl}',
+                      Text('${t.passportLabel}: ${app.passport}',
                           style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
                     ],
                   ],
@@ -277,13 +339,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               value: _district?.label(app.lang),
               hint: t.selectHint,
               icon: Icons.location_city_outlined,
-              enabled: _districts.isNotEmpty,
+              enabled: _districts.isNotEmpty && !_savingGeo,
               onTap: () => _pickDistrict(app),
             ),
             const SizedBox(height: 10),
-            Text(
-              t.geoRoutingNote,
-              style: TextStyle(fontSize: 11.5, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.55)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_savingGeo) ...[
+                  const SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Text(
+                    t.geoRoutingNote,
+                    style: TextStyle(fontSize: 11.5, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.55)),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 26),
 
@@ -328,6 +405,7 @@ class _PasswordSheetState extends State<_PasswordSheet> {
   final _next = TextEditingController();
   final _repeat = TextEditingController();
   String? _error;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -337,13 +415,12 @@ class _PasswordSheetState extends State<_PasswordSheet> {
     super.dispose();
   }
 
+  /// Parol **serverda** almashtiriladi (`POST /auth/change-password`), so'ng
+  /// qurilmadagi nusxa yangilanadi. Server rad etsa (joriy parol noto'g'ri)
+  /// lokal nusxa ham o'zgarmaydi — ikkalasi bir xil bo'lib qoladi.
   Future<void> _save(AppState app) async {
     final t = app.t;
-    if (app.hasPassword && !app.checkPassword(_current.text)) {
-      setState(() => _error = t.passwordWrong);
-      return;
-    }
-    if (_next.text.length < 4) {
+    if (_next.text.length < AuthApi.minPasswordLength) {
       setState(() => _error = t.passwordTooShort);
       return;
     }
@@ -351,8 +428,31 @@ class _PasswordSheetState extends State<_PasswordSheet> {
       setState(() => _error = t.passwordMismatch);
       return;
     }
-    await app.setPassword(_next.text);
-    if (mounted) Navigator.pop(context, true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await AuthApi().changePassword(oldPassword: _current.text, newPassword: _next.text);
+      await app.setPassword(_next.text);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.statusCode == 401
+            ? t.passwordWrong
+            : e.isRateLimited
+                ? t.rateLimited
+                : t.networkError;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = t.networkError;
+      });
+    }
   }
 
   @override
@@ -383,14 +483,13 @@ class _PasswordSheetState extends State<_PasswordSheet> {
               child: Text(t.changePassword, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             ),
             const SizedBox(height: 18),
-            if (app.hasPassword) ...[
-              TextField(
-                controller: _current,
-                obscureText: true,
-                decoration: InputDecoration(hintText: t.passwordCurrent, prefixIcon: const Icon(Icons.lock_outline)),
-              ),
-              const SizedBox(height: 12),
-            ],
+            // Joriy parol **doim** so'raladi — uni server tekshiradi.
+            TextField(
+              controller: _current,
+              obscureText: true,
+              decoration: InputDecoration(hintText: t.passwordCurrent, prefixIcon: const Icon(Icons.lock_outline)),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _next,
               obscureText: true,
@@ -408,9 +507,15 @@ class _PasswordSheetState extends State<_PasswordSheet> {
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: () => _save(app),
+              onPressed: _busy ? null : () => _save(app),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              child: Text(t.save),
+              child: _busy
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                    )
+                  : Text(t.save),
             ),
           ],
         ),

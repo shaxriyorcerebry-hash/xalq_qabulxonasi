@@ -47,7 +47,18 @@ class Medal extends StatelessWidget {
 
   /// Login ekranidagi logotip o'lchami. Splash yakunida medal aynan shu
   /// o'lchamga kichrayadi — o'tish uzluksiz ko'rinadi.
-  static const double loginSize = 140;
+  ///
+  /// Kichraytirildi: kirish paneli yuqoriroq chiqib, barcha tugmalar
+  /// (kirish · holat tekshirish · ro'yxatdan o'tish) scrollsiz sig'sin.
+  static const double loginSize = 116;
+
+  /// Logotipning **yuqori qirrasi** login ekranida qayerda turishi —
+  /// foydalanish mumkin bo'lgan (SafeArea) balandlikning ulushi.
+  ///
+  /// Splash chiqish animatsiyasi medalni aynan shu nuqtaga olib keladi,
+  /// shuning uchun ikkala ekran ham bitta konstantadan foydalanadi:
+  /// birini o'zgartirsangiz, ikkinchisi avtomatik moslashadi.
+  static const double loginTopFraction = 0.035;
 
   /// Gerb vektorini oldindan keshga oladi. Splash boshida bir marta
   /// chaqiriladi — logotip birinchi marta chizilganda kadr tushib

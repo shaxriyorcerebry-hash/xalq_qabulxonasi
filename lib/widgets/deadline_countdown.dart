@@ -90,7 +90,7 @@ class _DeadlineCountdownState extends State<DeadlineCountdown> {
     // Oxirgi soat — sariq ogohlantirish (backend 80% da xodimga eslatma yuboradi).
     final color = overdue
         ? scheme.error
-        : (left.inMinutes < 60 ? const Color(0xFFE0A81E) : const Color(0xFF1E9E6A));
+        : (left.inMinutes < 60 ? const Color(0xFFD79412) : const Color(0xFF1E8E5F));
     final icon = overdue ? Icons.warning_amber_rounded : Icons.schedule;
 
     if (widget.compact) {

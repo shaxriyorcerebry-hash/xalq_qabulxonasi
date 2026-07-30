@@ -130,55 +130,68 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [AppColors.navy, AppColors.navyDeep, Color(0xFF071A33)],
+          colors: AppGradients.splash,
         ),
       ),
       child: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
-            // Medal kichik va ekranning yuqori uchdan birida turadi.
+            // Yig'ilish paytidagi katta medal, ekran o'lchamiga moslashadi.
             final d = (math.min(box.maxWidth, box.maxHeight) * 0.52).clamp(170.0, 260.0);
             final h = _handoff.value;
-            // Yakuniy bosqichda logotip login ekranidagi o'lchamiga (140)
-            // kichrayadi va yuqoriga suriladi — o'tish uzluksiz ko'rinadi.
+
+            // ── Uzatish (handoff) ───────────────────────────────────────
+            // Medal login ekranidagi **aynan o'sha** o'lcham va nuqtaga
+            // boradi. Ikkala ekran ham `Medal.loginTopFraction` dan
+            // foydalanadi, shuning uchun o'tishda logotip qimirlamaydi.
             final medalSize = d + (Medal.loginSize - d) * h;
-            return Transform.translate(
-              offset: Offset(0, -h * box.maxHeight * 0.10),
-              child: Column(
+
+            // Boshlang'ich holat: medal yuqoridan ~22% da (matn uchun joy).
+            final topStart = box.maxHeight * 0.22;
+            final topEnd = box.maxHeight * Medal.loginTopFraction;
+            final top = topStart + (topEnd - topStart) * h;
+
+            return Stack(
               children: [
-                const Spacer(flex: 2),
-                RepaintBoundary(
-                  child: Medal(
-                    size: medalSize,
-                    ring: _ring.value,
-                    ribbon: _ribbon.value,
-                    emblem: _emblem.value,
-                    banner: _banner.value,
-                    arc: _arc.value,
-                  ),
-                ),
-                SizedBox(height: d * 0.14),
-                Opacity(
-                  // Uchish boshlanganda tashkilot nomi so'nadi — login
-                  // ekranida o'z matni bor.
-                  opacity: _settle.value * (1 - h),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 40),
-                    child: Text(
-                      app.t.orgFullNameRegional,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white.withValues(alpha: 0.85),
+                Positioned(
+                  top: top,
+                  left: 0,
+                  right: 0,
+                  child: Column(
+                    children: [
+                      RepaintBoundary(
+                        child: Medal(
+                          size: medalSize,
+                          ring: _ring.value,
+                          ribbon: _ribbon.value,
+                          emblem: _emblem.value,
+                          banner: _banner.value,
+                          arc: _arc.value,
+                        ),
                       ),
-                    ),
+                      SizedBox(height: d * 0.14),
+                      Opacity(
+                        // Uzatish boshlanganda tashkilot nomi so'nadi —
+                        // login ekranida o'z matni bor.
+                        opacity: (_settle.value * (1 - h)).clamp(0.0, 1.0),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40),
+                          child: Text(
+                            app.t.orgFullNameRegional,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const Spacer(flex: 4),
               ],
-              ),
             );
           },
         ),

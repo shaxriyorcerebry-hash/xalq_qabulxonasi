@@ -10,12 +10,14 @@ class StatusMeta {
   final IconData icon;
   const StatusMeta(this.color, this.label, this.icon);
 
+  // Status ranglari brend ko'ki + uchta signal bilan cheklangan —
+  // dekorativ palitra yo'q (rasmiy platforma uslubi).
   static const _blue = Color(0xFF1E5FBF);
-  static const _green = Color(0xFF1E9E6A);
-  static const _amber = Color(0xFFE0A81E);
+  static const _green = Color(0xFF1E8E5F);
+  static const _amber = Color(0xFFD79412);
   static const _grey = Color(0xFF7A8798);
-  static const _red = Color(0xFFD24B4B);
-  static const _indigo = Color(0xFF5A56C7);
+  static const _red = Color(0xFFC94A4A);
+  static const _indigo = Color(0xFF0E3A6B);
 
   static StatusMeta ticket(TicketStatus s, Tr t) {
     switch (s) {
@@ -65,15 +67,4 @@ class StatusMeta {
     }
   }
 
-  /// Ustuvorlik rangi + matn.
-  static StatusMeta priority(MurojaatPriority p, Tr t) {
-    switch (p) {
-      case MurojaatPriority.normal:
-        return StatusMeta(_grey, t.prNormal, Icons.remove);
-      case MurojaatPriority.urgent:
-        return StatusMeta(_amber, t.prUrgent, Icons.priority_high);
-      case MurojaatPriority.critical:
-        return StatusMeta(_red, t.prCritical, Icons.warning_amber_rounded);
-    }
-  }
 }

@@ -77,9 +77,8 @@ class Tr {
       ]);
   String get phoneLabel => _p(const ['Telefon raqami', 'Номер телефона', 'Phone number']);
   String get phoneHint => _p(const ['+998 90 123 45 67', '+998 90 123 45 67', '+998 90 123 45 67']);
-  String get pinflLabel => _p(const ['PINFL (JSHSHIR)', 'ПИНФЛ (ЖШШИР)', 'PINFL']);
-  String get pinflHint => _p(const ['14 xonali raqam', '14-значный номер', '14-digit number']);
-  String get pinflInvalid => _p(const ['PINFL 14 raqamdan iborat bo\'lishi kerak', 'ПИНФЛ должен содержать 14 цифр', 'PINFL must be 14 digits']);
+  String get passportLabel => _p(const ['Passport seriyasi', 'Серия паспорта', 'Passport series']);
+  String get passportHint => _p(const ['AA1234567', 'AA1234567', 'AA1234567']);
   String get passwordLabel => _p(const ['Parol', 'Пароль', 'Password']);
   String get passwordHint => _p(const ['••••••••', '••••••••', '••••••••']);
   String get rememberMe => _p(const ['Meni eslab qol', 'Запомнить меня', 'Remember me']);
@@ -113,16 +112,23 @@ class Tr {
   // ── Ro'yxatdan o'tish (TZ §3) ───────────────────────────────────
   String get registerTitle => _p(const ["Ro'yxatdan o'tish", 'Регистрация', 'Registration']);
   String get registerSubtitle => _p(const [
-        'JSHSHIR va shaxsiy ma\'lumotlaringizni kiriting',
-        'Введите ЖШШИР и личные данные',
-        'Enter your PINFL and personal details',
+        'Passport seriyasi va shaxsiy ma\'lumotlaringizni kiriting',
+        'Введите серию паспорта и личные данные',
+        'Enter your passport series and personal details',
       ]);
   String get fioLabel => _p(const ['F.I.Sh (to\'liq)', 'Ф.И.О (полностью)', 'Full name']);
   String get fioHint => _p(const ['Familiya Ism Sharif', 'Фамилия Имя Отчество', 'Last First Middle']);
-  String get pinflChecksumInvalid => _p(const [
-        'JSHSHIR noto\'g\'ri (14 raqam, tekshiruvdan o\'tmadi)',
-        'ЖШШИР неверный (14 цифр, не прошёл проверку)',
-        'Invalid PINFL (14 digits, checksum failed)',
+  String get passportCheckFailed => _p(const [
+        'Passport seriyasi noto\'g\'ri — tekshiruvdan o\'tmadi',
+        'Серия паспорта неверна — не прошла проверку',
+        'Invalid passport series — verification failed',
+      ]);
+
+  /// Faqat **format** xatosi — server tekshiruvidan oldin.
+  String get passportFormatInvalid => _p(const [
+        'Passport seriyasi 2 harf va 7 raqamdan iborat bo\'lishi kerak (AA1234567)',
+        'Серия паспорта: 2 буквы и 7 цифр (AA1234567)',
+        'Passport series must be 2 letters and 7 digits (AA1234567)',
       ]);
   String get phoneInvalid => _p(const ['Telefon raqamini to\'g\'ri kiriting', 'Введите корректный номер', 'Enter a valid phone number']);
 
@@ -132,13 +138,47 @@ class Tr {
   String get stepPersonal => _p(const ['Shaxsiy ma\'lumotlar', 'Личные данные', 'Personal details']);
   String get stepAddress => _p(const ['Yashash manzili', 'Адрес проживания', 'Residence']);
   String get stepConfirm => _p(const ['Tasdiqlash', 'Подтверждение', 'Confirm']);
-  String get pinflCheckBtn => _p(const ['Tekshirish', 'Проверить', 'Verify']);
-  String get pinflStepHint => _p(const [
-        'JSHSHIR (14 raqam) kiriting — biz uni tekshirib, tug\'ilgan sana va jinsingizni aniqlaymiz',
-        'Введите ЖШШИР (14 цифр) — мы проверим и определим дату рождения и пол',
-        'Enter your PINFL (14 digits) — we verify it and detect your birth date and gender',
+  /// Tug'ilgan sana — passport seriyasida kodlanmagani uchun so'raladi.
+  String get birthLabel => _p(const ['Tug\'ilgan sana', 'Дата рождения', 'Date of birth']);
+  String get birthHint => _p(const ['kk.oo.yyyy', 'дд.мм.гггг', 'dd.mm.yyyy']);
+  String get birthDateInvalid => _p(const [
+        'Tug\'ilgan sanani to\'g\'ri kiriting (kk.oo.yyyy)',
+        'Введите корректную дату рождения (дд.мм.гггг)',
+        'Enter a valid date of birth (dd.mm.yyyy)',
       ]);
-  String get pinflVerified => _p(const ['JSHSHIR tasdiqlandi', 'ЖШШИР подтверждён', 'PINFL verified']);
+
+  String get passportCheckBtn => _p(const ['Tekshirish', 'Проверить', 'Verify']);
+  String get passportStepHint => _p(const [
+        'Passport seriyasini kiriting — 2 harf va 7 raqam (masalan AA1234567)',
+        'Введите серию паспорта — 2 буквы и 7 цифр (например AA1234567)',
+        'Enter your passport series — 2 letters and 7 digits (e.g. AA1234567)',
+      ]);
+  String get passportVerified => _p(const ['Passport tasdiqlandi', 'Паспорт подтверждён', 'Passport verified']);
+
+  // ── Ro'yxat: qo'lda kiritish (2026-07-28) ───────────────────────
+  String get stepContact => _p(const ['Aloqa va parol', 'Контакты и пароль', 'Contact & password']);
+  String get personalStepHint => _p(const [
+        'Pasport yoki ID-kartangizdagi ma\'lumotlarni aynan kiriting',
+        'Введите данные точно как в паспорте или ID-карте',
+        'Enter the details exactly as in your passport or ID card',
+      ]);
+  String get contactStepHint => _p(const [
+        'Parol hisobingizni himoyalaydi — kirishda so\'raladi',
+        'Пароль защищает ваш аккаунт — он запрашивается при входе',
+        'The password protects your account — it is required to sign in',
+      ]);
+  String get middleNameOptional => _p(const ['Sharifi (ixtiyoriy)', 'Отчество (необязательно)', 'Middle name (optional)']);
+  String get birthDateHint => _p(const ['kk.oo.yyyy', 'дд.мм.гггг', 'dd.mm.yyyy']);
+  String get birthDateRequired => _p(const [
+        'Tug\'ilgan sanani kk.oo.yyyy shaklida kiriting',
+        'Введите дату рождения в формате дд.мм.гггг',
+        'Enter your birth date as dd.mm.yyyy',
+      ]);
+  String get nameRequired => _p(const [
+        'Familiya va ismni to\'liq kiriting',
+        'Введите фамилию и имя полностью',
+        'Enter your last and first name in full',
+      ]);
   String get birthDateLabel => _p(const ['Tug\'ilgan sana', 'Дата рождения', 'Birth date']);
   String get genderLabel => _p(const ['Jinsi', 'Пол', 'Gender']);
   String get genderMale => _p(const ['Erkak', 'Мужской', 'Male']);
@@ -156,11 +196,11 @@ class Tr {
       ]);
   String get reviewTitle => _p(const ['Ma\'lumotlaringizni tekshiring', 'Проверьте свои данные', 'Review your details']);
   String get submitRegister => _p(const ['Ro\'yxatdan o\'tish', 'Зарегистрироваться', 'Create account']);
-  String get alreadyRegTitle => _p(const ['Bu JSHSHIR ro\'yxatda bor', 'ЖШШИР уже зарегистрирован', 'PINFL already registered']);
+  String get alreadyRegTitle => _p(const ['Bu passport ro\'yxatda bor', 'Паспорт уже зарегистрирован', 'Passport already registered']);
   String get alreadyRegBody => _p(const [
-        'Bu JSHSHIR bilan hisob allaqachon mavjud. Kirish sahifasiga o\'tasizmi?',
-        'С этим ЖШШИР уже есть аккаунт. Перейти ко входу?',
-        'An account with this PINFL already exists. Go to sign in?',
+        'Bu passport seriyasi bilan hisob allaqachon mavjud. Kirish sahifasiga o\'tasizmi?',
+        'С этой серией паспорта уже есть аккаунт. Перейти ко входу?',
+        'An account with this passport series already exists. Go to sign in?',
       ]);
   String get goToLogin => _p(const ['Kirishga o\'tish', 'Перейти ко входу', 'Go to sign in']);
 
@@ -350,9 +390,9 @@ class Tr {
       ]);
   // ── Parol (ilova qulfi — lokal) ─────────────────────────────────
   String get passwordTooShort => _p(const [
-        'Parol kamida 4 ta belgidan iborat bo\'lsin',
-        'Пароль должен содержать минимум 4 символа',
-        'The password must be at least 4 characters',
+        'Parol kamida 6 ta belgidan iborat bo\'lsin',
+        'Пароль должен содержать минимум 6 символов',
+        'The password must be at least 6 characters',
       ]);
   String get passwordWrong => _p(const ['Parol noto\'g\'ri', 'Неверный пароль', 'Incorrect password']);
   String get passwordRepeat => _p(const ['Parolni takrorlang', 'Повторите пароль', 'Repeat password']);
@@ -365,9 +405,9 @@ class Tr {
   String get passwordNew => _p(const ['Yangi parol', 'Новый пароль', 'New password']);
   String get passwordChanged => _p(const ['Parol o\'zgartirildi', 'Пароль изменён', 'Password changed']);
   String get passwordHintLocal => _p(const [
-        'Parol shu qurilmada saqlanadi va ilovaga kirishni himoyalaydi',
-        'Пароль хранится на этом устройстве и защищает вход в приложение',
-        'The password is stored on this device and protects app access',
+        'Parol bilan istalgan qurilmadan hisobingizga kirasiz',
+        'С паролем вы войдёте в аккаунт с любого устройства',
+        'With this password you can sign in from any device',
       ]);
 
   // ── Profil ──────────────────────────────────────────────────────
@@ -382,6 +422,12 @@ class Tr {
   String get profileSaved => _p(const ['Saqlandi', 'Сохранено', 'Saved']);
   String get changePassword => _p(const ['Parolni o\'zgartirish', 'Изменить пароль', 'Change password']);
   String get save => _p(const ['Saqlash', 'Сохранить', 'Save']);
+  String get saved => _p(const ['Saqlandi', 'Сохранено', 'Saved']);
+  String get connectionSlow => _p(const [
+        'Internet sekin — biroz kuting va qayta urining',
+        'Медленный интернет — подождите и повторите',
+        'Slow connection — please wait and try again',
+      ]);
 
   // ── Fayl biriktirish ────────────────────────────────────────────
   String get attachCamera => _p(const ['Kameradan olish', 'Снять камерой', 'Take a photo']);
@@ -426,12 +472,38 @@ class Tr {
 
   // ── Ariza (online murojaat) ─────────────────────────────────────
   String get arizaTargetLabel => _p(const ['Kimga murojaat', 'Кому обращение', 'Addressed to']);
+
+  /// `reception_target` qiymatining o'qiladigan nomi.
+  String receptionTargetName(String? target) => switch (target) {
+        'prezident' => _p(const [
+            'Prezident Xalq qabulxonasi',
+            'Народная приёмная Президента',
+            'Presidential People\'s Reception',
+          ]),
+        'hokim' => _p(const ['Hokim qabuli', 'Приём хокима', 'Governor\'s reception']),
+        _ => '',
+      };
+
+  /// Murojaatga biriktirilgan fayllar (faqat ko'rish).
+  String get attachedFilesLabel => _p(const [
+        'Biriktirilgan fayllar',
+        'Прикреплённые файлы',
+        'Attached files',
+      ]);
   String get arizaTargetTitle => _p(const ['Kimga murojaat qilasiz?', 'Кому вы обращаетесь?', 'Who are you addressing?']);
   String get arizaTargetHint => _p(const [
         'Hokim yoki Prezident Xalq qabulxonasi',
         'Хоким или Народная приёмная Президента',
         'The governor or the Presidential Public Reception',
       ]);
+  /// Ariza formasi tepasidagi eslatma sarlavhasi — fuqaro qabul manzilini
+  /// tanlamaydi, shuning uchun murojaat qayerga ketishi shu yerda aytiladi.
+  String get arizaGoesToHokim => _p(const [
+        'Sizning arizangiz hokim qabuliga boradi',
+        'Ваше обращение направляется на приём хокима',
+        "Your application goes to the governor's reception",
+      ]);
+
   String get arizaRoutingNote => _p(const [
         'Murojaatingiz ro\'yxatdan o\'tishda tanlangan yashash tumaningizga — mas\'ul xodimga yuboriladi',
         'Ваше обращение будет направлено в район проживания, указанный при регистрации, — ответственному сотруднику',
@@ -463,6 +535,46 @@ class Tr {
         'Заполните три шага — талон выдаётся сразу',
         'Complete three steps — the ticket is issued instantly',
       ]);
+  // ── Hokim qabuli — navbat oynasi (shaxsiy qabul jadvalidan) ─────
+  /// Sarlavha: navbat faqat belgilangan kun va soatda beriladi.
+  String get queueWindowTitle => _p(const [
+        'Hokim qabuliga navbat belgilangan vaqtda beriladi',
+        'Талон на приём хокима выдаётся в установленное время',
+        "Governor's reception tickets are issued at the scheduled time",
+      ]);
+
+  /// Jadvalning o'zi — kun va soat serverdagi shaxsiy qabul jadvalidan olinadi.
+  String queueWindowSchedule(String day, String time) => _p([
+        'Qabul vaqti: $day, $time',
+        'Время приёма: $day, $time',
+        'Reception time: $day, $time',
+      ]);
+
+  /// Hozir yopiq — keyingi qabul qachonligini aytadi.
+  String queueWindowClosed(String when) => _p([
+        'Hozir navbat olish mumkin emas. Keyingi qabul: $when',
+        'Сейчас получить талон нельзя. Следующий приём: $when',
+        'Tickets are closed right now. Next reception: $when',
+      ]);
+
+  /// Ochiq — fuqaro navbat olishi mumkin.
+  String get queueWindowOpen => _p(const [
+        'Qabul hozir ochiq — navbat olishingiz mumkin',
+        'Приём сейчас открыт — вы можете получить талон',
+        'The reception is open now — you can get a ticket',
+      ]);
+
+  /// «Chorshanba, 10:00» ko'rinishidagi qisqa sana (keyingi qabul uchun).
+  String weekdayName(int weekday) => switch (weekday) {
+        DateTime.monday => _p(const ['dushanba', 'понедельник', 'Monday']),
+        DateTime.tuesday => _p(const ['seshanba', 'вторник', 'Tuesday']),
+        DateTime.wednesday => _p(const ['chorshanba', 'среда', 'Wednesday']),
+        DateTime.thursday => _p(const ['payshanba', 'четверг', 'Thursday']),
+        DateTime.friday => _p(const ['juma', 'пятница', 'Friday']),
+        DateTime.saturday => _p(const ['shanba', 'суббота', 'Saturday']),
+        _ => _p(const ['yakshanba', 'воскресенье', 'Sunday']),
+      };
+
   String get yourTicket => _p(const ['Sizning taloningiz', 'Ваш талон', 'Your ticket']);
   String get ticketNumber => _p(const ['Navbat raqami', 'Номер талона', 'Ticket number']);
   String get direction => _p(const ["Yo'nalish", 'Направление', 'Direction']);
@@ -570,10 +682,6 @@ class Tr {
   String get mStCancelled => _p(const ['Bekor qilindi', 'Отменено', 'Cancelled']);
 
   // Ustuvorlik
-  String get priorityLabel => _p(const ['Ustuvorlik', 'Приоритет', 'Priority']);
-  String get prNormal => _p(const ['Oddiy', 'Обычный', 'Normal']);
-  String get prUrgent => _p(const ['Shoshilinch', 'Срочный', 'Urgent']);
-  String get prCritical => _p(const ['Juda muhim', 'Критический', 'Critical']);
 
   // Filtr + belgilar
   String get filterAll => _p(const ['Hammasi', 'Все', 'All']);
@@ -582,7 +690,6 @@ class Tr {
   String get overdue => _p(const ['Muddati o\'tgan', 'Просрочено', 'Overdue']);
 
   // Tafsilot
-  String get categoryLabel => _p(const ['Kategoriya', 'Категория', 'Category']);
   String get historyLabel => _p(const ['Holat tarixi', 'История статуса', 'Status history']);
   String get responseLabel => _p(const ['Mas\'ul javobi', 'Ответ ответственного', 'Officer\'s response']);
   String get deadlineLabel => _p(const ['Muddat', 'Срок', 'Deadline']);
@@ -598,18 +705,6 @@ class Tr {
         'The appeal was cancelled.',
       ]);
 
-  // Qo'shimcha ma'lumot (PENDING_INFO)
-  String get provideInfo => _p(const ['Qo\'shimcha ma\'lumot berish', 'Предоставить информацию', 'Provide information']);
-  String get provideInfoHint => _p(const [
-        'Xodim so\'ragan ma\'lumotni kiriting…',
-        'Введите запрошенную информацию…',
-        'Enter the requested information…',
-      ]);
-  String get infoSent => _p(const [
-        'Ma\'lumot yuborildi.',
-        'Информация отправлена.',
-        'Information sent.',
-      ]);
 
   // Natijani tasdiqlash / rad (TZ §5.2)
   String get confirmQuestion => _p(const [
@@ -743,7 +838,7 @@ class Tr {
       ]);
   String get confirmationsLabel => _p(const ['Tasdiqlar', 'Подтверждения', 'Confirmations']);
 
-  // ── Auth xatolari (ADR-021 — PINFL-only) ─────────────────────────
+  // ── Auth xatolari (passport seriya, 2026-07-30) ──────────────────
   String get networkError => _p(const [
         'Tarmoq xatosi. Qayta urinib ko\'ring.',
         'Ошибка сети. Попробуйте ещё раз.',
@@ -755,13 +850,13 @@ class Tr {
         'Too many attempts. Please wait a moment.',
       ]);
   String get notRegistered => _p(const [
-        'Bu JSHSHIR ro\'yxatdan o\'tmagan. Avval ro\'yxatdan o\'ting.',
-        'Этот ПИНФЛ не зарегистрирован. Сначала зарегистрируйтесь.',
-        'This PINFL is not registered. Please register first.',
+        'Bu passport seriyasi ro\'yxatdan o\'tmagan. Avval ro\'yxatdan o\'ting.',
+        'Эта серия паспорта не зарегистрирована. Сначала зарегистрируйтесь.',
+        'This passport series is not registered. Please register first.',
       ]);
   String get alreadyRegistered => _p(const [
-        'Bu JSHSHIR allaqachon ro\'yxatda — tizimga kiring.',
-        'Этот ПИНФЛ уже зарегистрирован — войдите.',
-        'This PINFL is already registered — please log in.',
+        'Bu passport seriyasi allaqachon ro\'yxatda — tizimga kiring.',
+        'Эта серия паспорта уже зарегистрирована — войдите.',
+        'This passport series is already registered — please log in.',
       ]);
 }

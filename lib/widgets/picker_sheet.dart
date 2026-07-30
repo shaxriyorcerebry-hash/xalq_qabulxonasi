@@ -233,21 +233,27 @@ class StepCard extends StatelessWidget {
               child: Row(
                 children: [
                   // Qadam raqami → bajarilgach belgiga aylanadi.
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: done ? scheme.primary : scheme.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(13),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutBack,
+                    transitionBuilder: (child, anim) =>
+                        ScaleTransition(scale: anim, child: child),
+                    child: Container(
+                      key: ValueKey(done),
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: done ? scheme.primary : scheme.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: done
+                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
+                          : Text(
+                              '$step',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: scheme.primary),
+                            ),
                     ),
-                    child: done
-                        ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
-                        : Text(
-                            '$step',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: scheme.primary),
-                          ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(

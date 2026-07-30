@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/theme.dart';
+
 /// **O'ng tomondan ochiladigan 3D perspektivali drawer.**
 ///
 /// `Scaffold.endDrawer` ishlatilmaydi. O'rniga [Stack]: menyu **ostida** o'ngda
@@ -49,7 +51,7 @@ class Custom3DDrawer extends StatefulWidget {
     super.key,
     required this.menu,
     required this.child,
-    this.duration = const Duration(milliseconds: 350),
+    this.duration = const Duration(milliseconds: 240),
   });
 
   /// Ichkaridagi istalgan widget drawer'ni boshqarishi uchun:
@@ -103,10 +105,6 @@ class Custom3DDrawerState extends State<Custom3DDrawer> with SingleTickerProvide
   /// Tashqarida ishlatish uchun (masalan `AnimatedIcon`).
   Animation<double> get animation => _controller;
 
-  /// Menyu panelining kengligi — drawer'dan ochiladigan ekran shu
-  /// to'rtburchakdan kengayib chiqadi ([drawerExpandRoute]).
-  double get panelWidth => _slideFor(MediaQuery.sizeOf(context).width);
-
   bool get isOpen => _controller.value > 0.5;
   bool _canDrag = false;
 
@@ -155,7 +153,6 @@ class Custom3DDrawerState extends State<Custom3DDrawer> with SingleTickerProvide
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final slide = _slideFor(size.width);
-    final scheme = Theme.of(context).colorScheme;
 
     return PopScope(
       // Ochiq bo'lsa "orqaga" tugmasi avval drawer'ni yopadi.
@@ -164,7 +161,9 @@ class Custom3DDrawerState extends State<Custom3DDrawer> with SingleTickerProvide
         if (!didPop && isOpen) close();
       },
       child: Material(
-        color: scheme.surfaceContainerLow,
+        // Menyu foni bilan bir xil — sahifa surilganda chetda ochiq rangli
+        // "yoriq" ko'rinmaydi.
+        color: AppColors.navy,
         child: Stack(
           children: [
             // ── 1. Menyu (ostida, o'ngda) — yengil parallaks ──
@@ -279,12 +278,14 @@ class _CardShell extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: border,
+        // Yengil ko'taruvchi soya. Ilgari u qalin qora edi va sahifaning chap
+        // qirrasida quyuq chiziq bo'lib ko'rinardi.
         boxShadow: open
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35 * elevationT),
-                  blurRadius: 50,
-                  offset: const Offset(-8, 0),
+                  color: Colors.black.withValues(alpha: 0.16 * elevationT),
+                  blurRadius: 28,
+                  offset: const Offset(-4, 0),
                 ),
               ]
             : null,
@@ -295,6 +296,8 @@ class _CardShell extends StatelessWidget {
           children: [
             // Ochiq holatda sahifa bilan ishlab bo'lmaydi.
             IgnorePointer(ignoring: open, child: child),
+            // Ochiq holatda sahifa ustidagi ushlagich — sahifa **qoraymaydi**,
+            // faqat bosish/sudrash hodisalarini qabul qiladi.
             if (open)
               Positioned.fill(
                 child: GestureDetector(
@@ -303,9 +306,6 @@ class _CardShell extends StatelessWidget {
                   onHorizontalDragStart: onDragStart,
                   onHorizontalDragUpdate: onDragUpdate,
                   onHorizontalDragEnd: onDragEnd,
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.18 * elevationT),
-                  ),
                 ),
               ),
           ],
@@ -315,69 +315,3 @@ class _CardShell extends StatelessWidget {
   }
 }
 
-/// Drawer menyusidan ekran ochish uchun **kengayuvchi** o'tish.
-///
-/// Yangi sahifa drawer panelining to'rtburchagidan (o'ngdagi tor ustun)
-/// boshlanib, butun ekranga yoyiladi. Orqaga qaytilganda xuddi shu
-/// animatsiya **teskari** ijro etiladi va ochiq drawer qayta ko'rinadi.
-///
-/// ⚡ Sahifa har doim **to'liq o'lchamda** joylashtiriladi — animatsiya faqat
-/// **kesish (clip)** orqali qilinadi. Shuning uchun matn qayta joylashmaydi
-/// va o'tish 60fps'da silliq ketadi.
-PageRouteBuilder<T> drawerExpandRoute<T>({
-  required Widget page,
-  required double panelWidth,
-  Duration duration = const Duration(milliseconds: 380),
-}) {
-  return PageRouteBuilder<T>(
-    transitionDuration: duration,
-    reverseTransitionDuration: duration,
-    // Ostidagi drawer o'tish davomida ko'rinib tursin.
-    opaque: false,
-    barrierColor: Colors.transparent,
-    pageBuilder: (_, _, _) => page,
-    transitionsBuilder: (context, animation, secondary, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return AnimatedBuilder(
-        animation: curved,
-        child: child,
-        builder: (context, child) {
-          final t = curved.value;
-          return ClipRRect(
-            clipper: _ExpandClipper(t: t, panelWidth: panelWidth),
-            child: Opacity(opacity: (0.35 + 0.65 * t).clamp(0.0, 1.0), child: child),
-          );
-        },
-      );
-    },
-  );
-}
-
-/// Kesish to'rtburchagi: `t = 0` da o'ngdagi panel, `t = 1` da butun ekran.
-/// Chap qirralar `t` bilan birga to'g'rilanadi (24 → 0).
-class _ExpandClipper extends CustomClipper<RRect> {
-  final double t;
-  final double panelWidth;
-  const _ExpandClipper({required this.t, required this.panelWidth});
-
-  @override
-  RRect getClip(Size size) {
-    final left = (size.width - panelWidth) * (1 - t);
-    final radius = Radius.circular(24 * (1 - t));
-    return RRect.fromLTRBAndCorners(
-      left,
-      0,
-      size.width,
-      size.height,
-      topLeft: radius,
-      bottomLeft: radius,
-    );
-  }
-
-  @override
-  bool shouldReclip(_ExpandClipper old) => old.t != t || old.panelWidth != panelWidth;
-}

@@ -8,17 +8,12 @@ import '../../api/api_client.dart';
 import '../../api/applications_api.dart';
 import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
-import '../../core/l10n.dart';
+import '../../core/submission_store.dart';
 import '../../data/app_data.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/fx.dart';
 import '../../widgets/common.dart';
-import '../../widgets/picker_sheet.dart';
-import '../../widgets/status_meta.dart';
-
-/// ADR-018 dedup dialogidagi tanlov.
-enum _DupChoice { confirm, createAnyway }
 
 class ArizaScreen extends StatefulWidget {
   /// AI suhbatdan avto-to'ldirish uchun (ixtiyoriy).
@@ -34,29 +29,20 @@ class _ArizaScreenState extends State<ArizaScreen> {
   final _api = ApplicationsApi();
   final _queueApi = QueueApi();
 
-  /// Qabul manzillari va yo'nalishlar — jonli (`GET /kiosk/reception-points`,
-  /// `GET /kiosk/directions`); tarmoq bo'lmasa lokal zaxira.
-  List<ReceptionPoint> _points = const [];
-  List<Direction> _directions = const [];
-  bool _loadingRefs = true;
-
+  /// Qabul manzili — jonli (`GET /kiosk/reception-points`), tarmoq bo'lmasa
+  /// lokal zaxira. Fuqaro **tanlamaydi**: Prezident qabulxonasi ro'yxatdan
+  /// chiqarilgach bitta manzil (hokim qabuli) qoladi va u avtomatik olinadi —
+  /// ekranda buni tushuntiruvchi eslatma turadi.
   ReceptionPoint? _point;
-  Direction? _direction;
-
-  /// `null` — tanlanmagan · `-1` — «Boshqa masala» (`issue_id` yuborilmaydi).
-  int? _issue;
+  bool _loadingRefs = true;
 
   final _subject = TextEditingController();
   late final TextEditingController _body = TextEditingController(text: widget.prefillQuestion ?? '');
   final List<String> _files = [];
-  MurojaatPriority _priority = MurojaatPriority.normal;
 
   bool _sending = false;
   String? _number; // muvaffaqiyat — murojaat raqami
   String? _error;
-
-  /// ADR-018 — yangi murojaat emas, mavjudini "+1 tasdiq" qilgan holat.
-  bool _confirmedExisting = false;
 
   @override
   void initState() {
@@ -64,107 +50,24 @@ class _ArizaScreenState extends State<ArizaScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadRefs());
   }
 
-  /// Ma'lumotnomalar — qabul manzillari va yo'nalishlar (masalalari bilan).
-  /// Tarmoq bo'lmasa lokal zaxira ishlatiladi, forma baribir ochiladi.
+  /// Murojaat ketadigan qabul manzili. Tarmoq bo'lmasa lokal zaxira
+  /// ishlatiladi — forma baribir ochiladi va ariza yuboriladi.
   Future<void> _loadRefs() async {
+    List<ReceptionPoint> points;
     try {
-      final points = await _queueApi.getReceptionPoints();
-      final dirs = await _queueApi.getDirections();
-      if (!mounted) return;
-      setState(() {
-        _points = points.isEmpty ? AppData.receptionPoints : points;
-        _directions = dirs.isEmpty ? AppData.directions : dirs;
-        _loadingRefs = false;
-        if (_points.length == 1) _point = _points.first;
-      });
+      final live = await _queueApi.getReceptionPoints();
+      points = live.isEmpty ? AppData.receptionPoints : live;
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _points = AppData.receptionPoints;
-        _directions = AppData.directions;
-        _loadingRefs = false;
-      });
+      points = AppData.receptionPoints;
     }
-  }
-
-  // ── Modal tanlovlar ───────────────────────────────────────────────
-
-  Future<void> _pickPoint(AppState app) async {
-    final res = await PickerSheet.show<int>(
-      context,
-      title: app.t.arizaTargetTitle,
-      subtitle: app.t.arizaTargetHint,
-      items: [
-        for (var i = 0; i < _points.length; i++)
-          PickerItem(
-            value: i,
-            label: _points[i].name(app.lang),
-            icon: _points[i].ticketPrefix == 'H' ? Icons.gavel_outlined : Icons.account_balance_outlined,
-            selected: _point == _points[i],
-          ),
-      ],
-    );
-    if (res == null || !mounted) return;
-    setState(() => _point = _points[res]);
-  }
-
-  Future<void> _pickDirection(AppState app) async {
-    final res = await PickerSheet.show<int>(
-      context,
-      title: app.t.selectDirection,
-      items: [
-        for (var i = 0; i < _directions.length; i++)
-          PickerItem(
-            value: i,
-            label: _directions[i].name(app.lang),
-            subtitle: _directions[i].department,
-            icon: AppData.directionIcon(i),
-            selected: _direction == _directions[i],
-          ),
-      ],
-    );
-    if (res == null || !mounted) return;
+    if (!mounted) return;
     setState(() {
-      _direction = _directions[res];
-      _issue = null;
+      // Prezident qabulxonasi murojaat uchun tanlanmaydi (2026-07-30) —
+      // qolgan birinchi manzil (hokim qabuli) olinadi.
+      final selectable = ReceptionPoint.selectable(points);
+      _point = selectable.isEmpty ? null : selectable.first;
+      _loadingRefs = false;
     });
-    if (_direction!.issues.isNotEmpty && mounted) _pickIssue(app);
-  }
-
-  Future<void> _pickIssue(AppState app) async {
-    final dir = _direction;
-    if (dir == null || dir.issues.isEmpty) return;
-    final res = await PickerSheet.show<int>(
-      context,
-      title: app.t.selectIssue,
-      subtitle: dir.name(app.lang),
-      items: [
-        for (var i = 0; i < dir.issues.length; i++)
-          PickerItem(
-            value: i,
-            label: dir.issues[i].name(app.lang),
-            icon: Icons.help_outline,
-            selected: _issue == i,
-          ),
-        PickerItem(
-          value: -1,
-          label: app.t.otherIssue,
-          icon: Icons.add_circle_outline,
-          selected: _issue == -1,
-          dashed: true,
-        ),
-      ],
-    );
-    if (res == null || !mounted) return;
-    setState(() => _issue = res);
-  }
-
-  String? _issueLabel(AppState app) {
-    final dir = _direction;
-    if (dir == null) return null;
-    if (_issue == -1) return app.t.otherIssue;
-    if (_issue != null && _issue! >= 0) return dir.issues[_issue!].name(app.lang);
-    return null;
   }
 
   @override
@@ -217,73 +120,13 @@ class _ArizaScreenState extends State<ArizaScreen> {
     }
   }
 
-  /// ADR-018 — dublikat topilganda fuqaroga tanlov beradi.
-  /// `null` → dialog yopildi (bekor qilindi).
-  Future<_DupChoice?> _askDuplicate(DuplicateHit dup, Tr t) {
-    return showDialog<_DupChoice>(
-      context: context,
-      builder: (ctx) {
-        final scheme = Theme.of(ctx).colorScheme;
-        return AlertDialog(
-          icon: Icon(Icons.merge_type, color: scheme.primary, size: 32),
-          title: Text(t.dupTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(t.dupBody, style: const TextStyle(fontSize: 13.5, height: 1.4)),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(dup.number, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                    if (dup.title.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(dup.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(Icons.how_to_reg, size: 15, color: scheme.primary),
-                        const SizedBox(width: 5),
-                        Text('${t.confirmationsLabel}: ${dup.confirmations}',
-                            style: TextStyle(fontSize: 12, color: scheme.primary, fontWeight: FontWeight.w700)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, _DupChoice.createAnyway),
-              child: Text(t.dupCreateAnyway),
-            ),
-            FilledButton(
-              onPressed: dup.alreadyConfirmed ? null : () => Navigator.pop(ctx, _DupChoice.confirm),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              child: Text(dup.alreadyConfirmed ? t.dupAlready : t.dupConfirmBtn),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   Future<void> _submit(AppState app) async {
     final t = app.t;
     // Backend eng kam uzunliklarni talab qiladi (422 `string_too_short`):
     // sarlavha ≥ 3, matn ≥ 5. Fuqaro serverga bormasdan tushunarli xato oladi.
     final title = _subject.text.trim();
     final bodyText = _body.text.trim();
-    if (_point == null || _direction == null) {
+    if (_point == null) {
       setState(() => _error = t.fillAllRequired);
       return;
     }
@@ -300,41 +143,28 @@ class _ArizaScreenState extends State<ArizaScreen> {
       _error = null;
     });
     try {
-      // ADR-018 — shu yo'nalish bo'yicha ochiq murojaat bormi? Bo'lsa fuqaroga
-      // "+1 tasdiq" taklif qilinadi (yangi murojaat yaratilmaydi). Hudud
-      // serverда profildan olinadi.
-      final dup = await _api.checkDuplicate(directionId: _direction!.id);
-      if (dup != null && mounted) {
-        final choice = await _askDuplicate(dup, t);
-        if (choice == _DupChoice.confirm) {
-          final ok = await _api.confirm(dup.applicationId);
-          if (!mounted) return;
-          setState(() {
-            _sending = false;
-            _number = dup.number; // tasdiqlangan murojaat raqami ko'rsatiladi
-            _confirmedExisting = true;
-          });
-          if (!ok) setState(() => _error = t.dupAlready);
-          return;
-        }
-        if (choice == null) {
-          // Fuqaro dialogni yopdi — yuborishni bekor qilamiz.
-          if (mounted) setState(() => _sending = false);
-          return;
-        }
-        // _DupChoice.createAnyway → oddiy yuborish davom etadi
-      }
+      // ⚠️ ADR-018 dedup («+1 tasdiqlayman») **ishlamaydi**: u yo'nalish
+      // bo'yicha o'xshash murojaat qidirardi, formada esa yo'nalish tanlanmaydi.
+      // Backend matn bo'yicha dedup qo'shsa qaytariladi.
 
       final result = await _api.submit(
-        directionId: _direction!.id,
-        issueId: (_issue != null && _issue! >= 0) ? _direction!.issues[_issue!].id : null,
+        // Yo'nalish/masala fuqarodan so'ralmaydi — mas'ul xodim tasniflaydi
+        // (backend 2026-07-30 dan `null` qabul qiladi).
         receptionTarget: _point!.target,
-        title: _subject.text.trim(),
-        body: _body.text.trim(),
-        priority: _priority.name,
+        title: title,
+        body: bodyText,
+        // Ustuvorlikni fuqaro tanlamaydi — mas'ul xodim belgilaydi.
+        priority: MurojaatPriority.normal.name,
         aiSolution: widget.aiSolution,
         apiLang: app.apiLang,
       );
+      // Murojaat kimga ketganini qurilmada saqlaymiz — tafsilot ekrani buni
+      // server javobida maydon bo'lmasa shu nusxadan ko'rsatadi.
+      await SubmissionStore.save(
+        number: result.number,
+        receptionTarget: _point!.target,
+      );
+
       // Murojaat yaratilgach fayllar biriktiriladi (id shu yerдан keladi).
       if (result.id != null) {
         for (final path in _files) {
@@ -370,7 +200,6 @@ class _ArizaScreenState extends State<ArizaScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = app.t;
-    final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
 
     if (_number != null) {
@@ -379,7 +208,6 @@ class _ArizaScreenState extends State<ArizaScreen> {
         body: SafeArea(
           child: _SuccessView(
             number: _number!,
-            confirmedExisting: _confirmedExisting,
             onClose: () => Navigator.pop(context),
           ),
         ),
@@ -395,50 +223,16 @@ class _ArizaScreenState extends State<ArizaScreen> {
             ScreenHeader(title: t.arizaTitle, subtitle: t.arizaSubtitle, icon: Icons.edit_note),
             const SizedBox(height: 20),
 
-            // Hudud so'ralmaydi — murojaat register'da tanlangan yashash
-            // tumaningizga (profildan) avtomatik yo'naltiriladi.
-            _staggered(0, _RoutingNote(text: t.arizaRoutingNote)),
-            const SizedBox(height: 14),
-
-            // 1) Kimga? (reception_target)
-            _staggered(0, StepCard(
-              step: 1,
-              label: t.arizaTargetLabel,
-              value: _point?.name(lang),
-              hint: t.selectHint,
-              icon: Icons.account_balance_outlined,
-              enabled: !_loadingRefs,
-              onTap: () => _pickPoint(app),
+            // Fuqaro na manzil, na yo'nalish tanlaydi — murojaat **hokim
+            // qabuliga** ketadi va hududni backend profildan oladi. Shuning
+            // uchun tanlov kartalari o'rniga bitta tushuntiruvchi eslatma.
+            _staggered(0, _TargetNote(
+              title: t.arizaGoesToHokim,
+              text: t.arizaRoutingNote,
             )),
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
 
-            // 2) Yo'nalish
-            _staggered(1, StepCard(
-              step: 2,
-              label: t.directionLabel,
-              value: _direction?.name(lang),
-              hint: t.selectHint,
-              icon: Icons.list_alt_outlined,
-              enabled: !_loadingRefs,
-              onTap: () => _pickDirection(app),
-            )),
-            const SizedBox(height: 12),
-
-            // 3) Masala (yo'nalishda bo'lsa)
-            if (_direction == null || _direction!.issues.isNotEmpty) ...[
-              _staggered(2, StepCard(
-                step: 3,
-                label: t.issueLabel,
-                value: _issueLabel(app),
-                hint: t.selectHint,
-                icon: Icons.help_outline,
-                enabled: _direction != null && _direction!.issues.isNotEmpty,
-                onTap: () => _pickIssue(app),
-              )),
-              const SizedBox(height: 18),
-            ],
-
-            // 4) Mavzu + matn
+            // Mavzu + matn
             _staggered(4, _label(t.subjectLabel)),
             _staggered(4, TextField(controller: _subject, decoration: InputDecoration(hintText: t.subjectHint, prefixIcon: const Icon(Icons.title)))),
             const SizedBox(height: 14),
@@ -446,22 +240,20 @@ class _ArizaScreenState extends State<ArizaScreen> {
             _staggered(5, TextField(controller: _body, maxLines: 4, decoration: InputDecoration(hintText: t.detailsHint))),
             const SizedBox(height: 14),
 
-            // 4) Fayl (demo)
+            // Fayl biriktirish
             _staggered(6, _label(t.attachLabel)),
             _staggered(6, _FilesRow(files: _files, onAdd: () => _addFile(app), onRemove: (i) => setState(() => _files.removeAt(i)), addLabel: t.attachAdd)),
             const SizedBox(height: 14),
-
-            // 5) Ustuvorlik
-            _staggered(7, _label(t.priorityLabel)),
-            _staggered(7, _PrioritySelector(value: _priority, t: t, onChanged: (p) => setState(() => _priority = p))),
 
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: scheme.error, fontSize: 13)),
             ],
             const SizedBox(height: 22),
+            // Qabul manzili yuklanmaguncha yuborib bo'lmaydi — `reception_target`
+            // shundan olinadi (odatda bir soniyadan kam).
             _staggered(8, FilledButton.icon(
-              onPressed: _sending ? null : () => _submit(app),
+              onPressed: (_sending || _loadingRefs) ? null : () => _submit(app),
               icon: _sending
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                   : const Icon(Icons.send_rounded, size: 20),
@@ -490,9 +282,15 @@ class _ArizaScreenState extends State<ArizaScreen> {
 
 /// Murojaat qayerga ketishini tushuntiruvchi ma'lumot bloki — hudud
 /// so'ralmagani sabab fuqaroda savol qolmasin.
-class _RoutingNote extends StatelessWidget {
+/// Ariza qayerga ketishini tushuntiruvchi eslatma.
+///
+/// Fuqaro na qabul manzilini, na yo'nalishni tanlaydi — shuning uchun bu
+/// yagona joy: **arizangiz hokim qabuliga boradi** (ustki qator, brend
+/// ko'kida) va hudud profildan olinishi (ikkinchi qator, xiraroq).
+class _TargetNote extends StatelessWidget {
+  final String title;
   final String text;
-  const _RoutingNote({required this.text});
+  const _TargetNote({required this.title, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -500,17 +298,54 @@ class _RoutingNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: scheme.primary.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primary.withValues(alpha: 0.11),
+            scheme.primary.withValues(alpha: 0.05),
+          ],
+        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.22)),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 20, color: scheme.primary),
-          const SizedBox(width: 10),
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.primary.withValues(alpha: 0.14),
+            ),
+            child: Icon(Icons.gavel_outlined, size: 19, color: scheme.primary),
+          ),
+          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 12.5, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.8)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.35,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: scheme.onSurface.withValues(alpha: 0.75),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -565,75 +400,11 @@ class _FilesRow extends StatelessWidget {
   }
 }
 
-class _PrioritySelector extends StatelessWidget {
-  final MurojaatPriority value;
-  final Tr t;
-  final ValueChanged<MurojaatPriority> onChanged;
-  const _PrioritySelector({required this.value, required this.t, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    // Segment panel — chegarasiz; tanlangan band ustuvorlik rangida to'ladi.
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: MurojaatPriority.values.map((p) {
-          final meta = StatusMeta.priority(p, t);
-          final selected = p == value;
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(p),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-                decoration: BoxDecoration(
-                  color: selected ? meta.color : Colors.transparent,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(meta.icon, size: 15, color: selected ? Colors.white : meta.color),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        meta.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: selected ? Colors.white : scheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
 class _SuccessView extends StatelessWidget {
   final String number;
   final VoidCallback onClose;
 
-  /// ADR-018 — yangi murojaat emas, mavjudini tasdiqlagan bo'lsa matn boshqacha.
-  final bool confirmedExisting;
-
-  const _SuccessView({required this.number, required this.onClose, this.confirmedExisting = false});
+  const _SuccessView({required this.number, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -667,8 +438,7 @@ class _SuccessView extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Icon(confirmedExisting ? Icons.how_to_reg : Icons.check_rounded,
-                  size: 56, color: Colors.white),
+              child: const Icon(Icons.check_rounded, size: 56, color: Colors.white),
             ),
           ),
           const SizedBox(height: 20),
@@ -678,7 +448,7 @@ class _SuccessView extends StatelessWidget {
             duration: const Duration(milliseconds: 350),
             child: Column(
               children: [
-                Text(confirmedExisting ? t.dupConfirmed : t.arizaSuccess,
+                Text(t.arizaSuccess,
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.4)),
                 const SizedBox(height: 20),

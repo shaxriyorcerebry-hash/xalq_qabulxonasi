@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
+import 'core/content_store.dart';
+import 'core/directory_store.dart';
 import 'core/session_store.dart';
+import 'core/submission_store.dart';
 import 'core/theme.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
@@ -13,10 +16,22 @@ Future<void> main() async {
   // Saqlangan sessiya/sozlamalarni splashdan oldin o'qiymiz — shunda ilova
   // to'g'ridan-to'g'ri kerakli ekrandan ochiladi (login "sakramaydi").
   await SessionStore.init();
+  // Yuborilgan murojaatlarning tanlangan yo'li (yo'nalish/masala) —
+  // server bu maydonlarni qaytarmaydi, shuning uchun qurilmada saqlanadi.
+  await SubmissionStore.init();
+  // Yo'nalish/masala ma'lumotnomasi — murojaat javobida faqat `direction_id`
+  // kelsa, nom shu keshdan olinadi (`/kiosk/directions`, tokensiz).
+  await DirectoryStore.instance.init();
+  // Ma'lumot bo'limlari keshi — splash ko'rinib turganda diskdan o'qiladi va
+  // fonda serverdan yangilanadi (tarmoq kutilmaydi).
+  await ContentStore.instance.init();
 
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => AppState()..restore(),
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AppState()..restore()),
+        ChangeNotifierProvider.value(value: ContentStore.instance),
+      ],
       child: const XalqQabulxonasiApp(),
     ),
   );

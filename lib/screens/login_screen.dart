@@ -10,7 +10,6 @@ import '../core/validators.dart';
 import '../data/app_data.dart';
 import '../splash/medal.dart';
 import '../widgets/animations.dart';
-import '../widgets/fx.dart';
 import 'auth/register_screen.dart';
 import 'status_check/status_check_screen.dart';
 
@@ -22,7 +21,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _pinfl = TextEditingController();
+  final _passport = TextEditingController();
   final _password = TextEditingController();
   String? _error;
   String? _passwordError;
@@ -30,58 +29,64 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _pinfl.dispose();
+    _passport.dispose();
     _password.dispose();
     super.dispose();
   }
 
   bool _busy = false;
 
-  /// Kirish: **PINFL + parol**.
+  /// Kirish: **passport seriyasi + parol** — ikkalasi ham **serverda**
+  /// tekshiriladi (identifikator 2026-07-30 dan JSHSHIR emas, passport).
   ///
-  /// Parol — qurilmadagi ilova qulfi (backend fuqaro auth'i ADR-021 bo'yicha
-  /// faqat PINFL bilan ishlaydi). Qurilmada parol saqlangan bo'lsa u avval
-  /// tekshiriladi va noto'g'ri bo'lsa **serverga umuman murojaat qilinmaydi**.
-  /// Saqlanmagan bo'lsa (yangi qurilma) — server login muvaffaqiyatli bo'lgach
-  /// kiritilgan parol shu qurilma uchun o'rnatiladi.
+  /// Ilgari parol faqat shu qurilmada saqlanardi, ya'ni boshqa telefondan
+  /// parolsiz kirish mumkin edi. Endi parol serverga yuboriladi va noto'g'ri
+  /// bo'lsa server `401` qaytaradi.
+  ///
+  /// Qurilmadagi nusxa saqlanib qoladi — u faqat ilovani qayta ochishda
+  /// tezkor qulf sifatida ishlaydi (offline tekshiruv).
   Future<void> _continue(AppState app) async {
     final t = app.t;
-    final pinfl = _pinfl.text.trim();
+    final passport = Validators.normalizePassport(_passport.text);
     final pass = _password.text;
     setState(() {
-      _error = Validators.isValidPinfl(pinfl) ? null : t.pinflChecksumInvalid;
-      _passwordError = pass.length >= 4 ? null : t.passwordTooShort;
+      // Faqat format tekshiriladi — hujjatning haqiqiyligi serverda.
+      _error = Validators.isValidPassport(passport) ? null : t.passportFormatInvalid;
+      _passwordError = pass.length >= AuthApi.minPasswordLength ? null : t.passwordTooShort;
     });
     if (_error != null || _passwordError != null) return;
-
-    // Qurilmada parol bor — avval lokal tekshiruv.
-    if (app.hasPassword && !app.checkPassword(pass)) {
-      setState(() => _passwordError = t.passwordWrong);
-      return;
-    }
 
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final r = await AuthApi().login(pinfl);
+      final r = await AuthApi().login(passport, password: pass);
       if (!mounted) return;
-      // Muvaffaqiyatli kirish — parol shu qurilma uchun saqlanadi.
+      // Server tasdiqladi — parolning lokal nusxasi yangilanadi.
       await app.setPassword(pass);
       if (!mounted) return;
-      app.login(pinfl: r.pinfl ?? pinfl, name: r.name, token: r.accessToken, refreshToken: r.refreshToken);
+      app.login(passport: r.passportSeries ?? passport, name: r.name, token: r.accessToken, refreshToken: r.refreshToken);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e.isRateLimited
-            ? t.rateLimited
-            : e.isNotFound
-                ? t.notRegistered
-                : e.statusCode == 422
-                    ? t.pinflChecksumInvalid
-                    : t.networkError;
+        // Parol xatosi maydon ostida, qolganlari umumiy xato satrida.
+        if (e.statusCode == 401) {
+          _passwordError = t.passwordWrong;
+          _error = null;
+        } else {
+          _error = switch (e) {
+            ApiException(isRateLimited: true) => t.rateLimited,
+            ApiException(isNotFound: true) => t.notRegistered,
+            // Server 422 da aniq sabab yozadi — uni o'zgartirmasdan ko'rsatamiz.
+            ApiException(statusCode: 422, :final message) =>
+              message.isEmpty ? t.passportCheckFailed : message,
+            // Server javobi kelmadi — internet muammosi (server xatosi emas).
+            ApiException(isNetwork: true) => t.connectionSlow,
+            _ => t.networkError,
+          };
+        }
       });
     } catch (_) {
       if (!mounted) return;
@@ -98,65 +103,82 @@ class _LoginScreenState extends State<LoginScreen> {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
     final isDark = app.isDark;
+    // Klaviatura ochilganda logotip bloki butunlay yashiriladi — aks holda
+    // kirish paneliga joy yetmay, ekran pastidan toshib ketardi.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
-      // Fon — sekin "nafas oladigan" jonli gradient (fx.dart)
-      body: AnimatedGradientBox(
-        colorsA: isDark ? const [AppColors.navyDeep, AppColors.darkBg] : const [AppColors.navy, AppColors.blue],
-        colorsB: isDark ? const [Color(0xFF0D2038), Color(0xFF101825)] : const [Color(0xFF123B72), Color(0xFF2F6FD0)],
-        period: const Duration(seconds: 7),
+      // ⚡ Fon **statik** gradient: ilgari doimiy animatsiya edi va klaviatura
+      // ochilishi/yopilishi paytida ham har kadrda qayta chizilardi.
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [AppColors.navyDeep, AppColors.darkBg]
+                : AppGradients.brand,
+          ),
+        ),
         child: SafeArea(
-          // Klaviatura ochilganda pastki qism scroll bo'ladi (overflow yo'q);
-          // yopiq bo'lganда karta pastga "yopishib" turadi (Expanded + minHeight).
+          // Klaviatura **yopiq** bo'lganda hamma narsa bitta ekranga sig'adi —
+          // scroll ko'rinmaydi. Klaviatura ochilganda logotip bloki olib
+          // qo'yiladi va panel kerak bo'lsa scroll qiladi (toshib ketmaydi).
           child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    children: [
-              const SizedBox(height: 12),
-              Expanded(
-                child: Center(
+            builder: (context, constraints) => Column(
+              children: [
+              if (!keyboardOpen) Expanded(
+                // Logotip **aniq** nuqtada: foydalanish mumkin bo'lgan
+                // balandlikning `Medal.loginTopFraction` ulushida. Splash
+                // chiqish animatsiyasi medalni aynan shu nuqtaga olib keladi.
+                child: Align(
+                  alignment: Alignment.topCenter,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const FadeSlideIn(
-                          delay: Duration(milliseconds: 100),
-                          begin: Offset(0, -16),
+                    padding: EdgeInsets.fromLTRB(
+                        0, constraints.maxHeight * Medal.loginTopFraction, 0, 16),
+                    // Joy tor bo'lsa (kichik ekran / klaviatura) blok
+                    // proporsional kichrayadi — overflow bo'lmaydi.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           // Splash yakunidagi medal — login'da ham aynan shu
-                          // logotip (o'tish uzluksiz ko'rinadi).
-                          child: Floating(amplitude: 6, period: Duration(seconds: 4), child: Medal(size: Medal.loginSize)),
-                        ),
-                        const SizedBox(height: 20),
-                        FadeSlideIn(
-                          delay: const Duration(milliseconds: 240),
-                          child: Text(
+                          // logotip, aynan shu o'lcham va joyda. Kirish
+                          // animatsiyasi **yo'q**: splash logoni allaqachon shu
+                          // nuqtaga olib kelgan, shuning uchun u tepadan
+                          // tushmasligi yoki sakramasligi kerak.
+                          // Suzish animatsiyasi olib tashlandi — logotip
+                          // doimiy qayta chizilmaydi (smooth kirish uchun).
+                          const Medal(size: Medal.loginSize),
+                          const SizedBox(height: 12),
+                          Text(
                             AppConfig.orgShort,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800),
+                            style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
                           ),
-                        ),
-                        const SizedBox(height: 6),
-                        FadeSlideIn(
-                          delay: const Duration(milliseconds: 340),
-                          child: Padding(
+                          const SizedBox(height: 4),
+                          Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 40),
                             child: Text(
                               t.orgFullName,
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5, height: 1.35),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12, height: 1.3),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              FadeSlideIn(
+              // Panel `Flexible` — klaviatura ochilganda qolgan joyni oladi
+              // va ichida scroll qiladi; yopiq bo'lganda o'z balandligida
+              // pastga yopishib turadi.
+              Flexible(
+                child: FadeSlideIn(
                 delay: const Duration(milliseconds: 180),
                 // Splash logotipni yuqoriga uzatgach, kirish paneli pastdan
                 // ko'tariladi — o'tish yagona harakat bo'lib ko'rinadi.
@@ -164,34 +186,39 @@ class _LoginScreenState extends State<LoginScreen> {
                 duration: const Duration(milliseconds: 620),
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 16),
                   decoration: BoxDecoration(
                     color: scheme.surface,
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                   ),
-                  child: Column(
+                  child: SingleChildScrollView(
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(t.loginWelcome, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 4),
+                      Text(t.loginWelcome, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 3),
                       Text(
                         t.loginSubtitle,
-                        style: TextStyle(fontSize: 13.5, color: scheme.onSurface.withValues(alpha: 0.6)),
+                        style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6)),
                       ),
-                      const SizedBox(height: 22),
-                      Text(t.pinflLabel, style: _labelStyle(scheme)),
+                      const SizedBox(height: 16),
+                      Text(t.passportLabel, style: _labelStyle(scheme)),
                       const SizedBox(height: 8),
                       TextField(
-                        controller: _pinfl,
-                        keyboardType: TextInputType.number,
-                        maxLength: 14,
-                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        controller: _passport,
+                        // Seriya harf bilan boshlanadi — raqamli klaviatura emas.
+                        textCapitalization: TextCapitalization.characters,
+                        maxLength: AuthApi.passportLength,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp('[A-Za-zА-Яа-я0-9]')),
+                          UpperCaseFormatter(),
+                        ],
                         onChanged: (_) {
                           if (_error != null) setState(() => _error = null);
                         },
                         decoration: InputDecoration(
                           counterText: '',
-                          hintText: t.pinflHint,
+                          hintText: t.passportHint,
                           prefixIcon: const Icon(Icons.badge_outlined),
                           errorText: _error,
                         ),
@@ -228,13 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             : const Icon(Icons.arrow_forward, size: 20),
                         label: Text(t.continueBtn),
                       ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () => app.loginAsGuest(),
-                        icon: const Icon(Icons.person_outline, size: 20),
-                        label: Text(t.guestBtn),
-                      ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Center(
                         child: TextButton.icon(
                           onPressed: () => Navigator.of(context).push(
@@ -244,7 +265,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           label: Text(t.statusCheckTitle),
                         ),
                       ),
-                      const SizedBox(height: 4),
                       Center(
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -261,13 +281,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ],
+                    ),
                   ),
                 ),
               ),
-                    ],
-                  ),
-                ),
               ),
+              ],
             ),
           ),
         ),

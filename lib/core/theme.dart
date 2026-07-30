@@ -2,29 +2,63 @@ import 'package:flutter/material.dart';
 
 import '../widgets/fx.dart';
 
-/// Brend ranglari — rasmiy, minimalistik: to'q ko'k + oq.
+/// Brend ranglari — **rasmiy davlat platformasi** uslubi.
+///
+/// Palitra ataylab tor: bitta ko'k oila (brend) + neytral kulranglar +
+/// uchta status signali. Dekorativ ko'p rang yo'q — rang faqat ma'no
+/// tashiganda ishlatiladi (holat, xato, ogohlantirish).
+///
+/// Splash, login va bosh ekran banneri bir xil `navy → blue` oilasida —
+/// ilova ochilishidan boshlab yagona vizual chiziq.
 class AppColors {
   AppColors._();
 
-  static const Color navy = Color(0xFF0E3A6B); // asosiy to'q ko'k
+  // ── 1. Brend ko'k oilasi ──
+  static const Color navy = Color(0xFF0E3A6B); // asosiy — splash bilan bir xil
   static const Color navyDeep = Color(0xFF0A2A50); // eng to'q
   static const Color blue = Color(0xFF1E5FBF); // yorqin urg'u
-  static const Color sky = Color(0xFF4C8DE0); // dark rejim uchun ochroq ko'k
+  static const Color sky = Color(0xFF4C8DE0); // dark rejim asosiysi
+  static const Color skyLight = Color(0xFF7FB0EA); // dark rejim ikkilamchisi
 
-  static const Color success = Color(0xFF1E9E6A);
-  static const Color warning = Color(0xFFE0A81E);
-  static const Color danger = Color(0xFFD24B4B);
+  /// Ikkilamchi aksent — bosh ekrandagi «Ariza yuborish» kartasi uchun.
+  /// Ko'k oilaga yaqin (rasmiy ohang saqlanadi), lekin `navy` dan aniq
+  /// farq qiladi.
+  static const Color teal = Color(0xFF0E7490);
 
-  // Light
-  static const Color lightBg = Color(0xFFF3F6FB);
+  // ── 2. Status signallari (dekorativ emas — faqat ma'no) ──
+  static const Color success = Color(0xFF1E8E5F);
+  static const Color warning = Color(0xFFD79412);
+  static const Color danger = Color(0xFFC94A4A);
+
+  // ── 3. Neytral (light) ──
+  static const Color lightBg = Color(0xFFF4F6FA);
   static const Color lightSurface = Colors.white;
-  static const Color lightBorder = Color(0xFFE3E8F0);
+  static const Color lightBorder = Color(0xFFE2E7F0);
 
-  // Dark
+  // ── 4. Neytral (dark) ──
   static const Color darkBg = Color(0xFF0B1017);
   static const Color darkSurface = Color(0xFF141C28);
   static const Color darkElevated = Color(0xFF1B2634);
   static const Color darkBorder = Color(0xFF25313F);
+}
+
+/// Brend gradientlari — banner, drawer foni va 3D ikonkalar uchun.
+/// Hammasi bitta ko'k oila ichida: ilova bo'ylab bir xil "mato".
+class AppGradients {
+  AppGradients._();
+
+  /// Asosiy brend gradienti — hero banner, drawer, login foni.
+  static const List<Color> brand = [AppColors.navy, AppColors.blue];
+
+  /// Uning sekin "nafas" juftligi (AnimatedGradientBox B holati).
+  static const List<Color> brandAlt = [AppColors.navyDeep, Color(0xFF2A6BC9)];
+
+  /// Splash foni — login bilan uzluksiz ko'rinishi uchun.
+  static const List<Color> splash = [
+    AppColors.navy,
+    AppColors.navyDeep,
+    Color(0xFF071A33),
+  ];
 }
 
 class AppTheme {
@@ -49,6 +83,7 @@ class AppTheme {
       surfaceContainerLow: const Color(0xFFF7F9FC),
       onSurface: const Color(0xFF17202B),
       outlineVariant: AppColors.lightBorder,
+      error: AppColors.danger,
     );
     return _base(scheme, AppColors.lightBg, AppColors.lightBorder);
   }
@@ -59,7 +94,7 @@ class AppTheme {
       brightness: Brightness.dark,
     ).copyWith(
       primary: AppColors.sky,
-      secondary: const Color(0xFF6FA6E8),
+      secondary: AppColors.skyLight,
       surface: AppColors.darkSurface,
       surfaceContainerLowest: AppColors.darkBg,
       surfaceContainerLow: AppColors.darkElevated,
@@ -107,7 +142,7 @@ class AppTheme {
         color: scheme.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shadowColor: Colors.black.withValues(alpha: isDark ? 0 : 0.06),
+        shadowColor: AppColors.navy.withValues(alpha: isDark ? 0 : 0.07),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       // Ajratgichlar deyarli ko'rinmas — bo'shliq ajratadi, chiziq emas.
@@ -116,36 +151,38 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
-      // Maydonlar chegarasiz — faqat to'ldirish; fokusda ingichka urg'u.
+      // Maydonlar yumshoq to'ldirilgan + **ingichka chegara** — bo'sh maydon
+      // ham fondan ajralib turadi (rasmiy formalar uslubi). Fokusda chegara
+      // brend rangiga o'tadi.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark ? AppColors.darkElevated : const Color(0xFFF2F5FA),
         contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: scheme.error, width: 1.2),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: scheme.primary,
-          foregroundColor: Colors.white,
+          foregroundColor: isDark ? const Color(0xFF0B1017) : Colors.white,
           minimumSize: const Size.fromHeight(54),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

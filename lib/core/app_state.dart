@@ -15,7 +15,7 @@ class AppState extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.light;
   bool _authed = false;
   String? _userName;
-  String? _pinfl;
+  String? _passport;
   String? _token;
 
   /// AI suhbat sessiyasi (notify shart emas — chat ekrani o'zi boshqaradi).
@@ -34,11 +34,11 @@ class AppState extends ChangeNotifier {
   bool get isDark => _themeMode == ThemeMode.dark;
   bool get isAuthed => _authed;
   String? get userName => _userName;
-  String? get pinfl => _pinfl;
+  String? get passport => _passport;
   String? get token => _token;
 
   /// Mehmon — tokeni yo'q, murojaat tarixi ko'rsatilmaydi.
-  bool get isGuest => _authed && _token == null && _pinfl == null;
+  bool get isGuest => _authed && _token == null && _passport == null;
   Ticket? get myTicket => _myTicket;
 
   /// Profil rasmi — qurilmadagi fayl yo'li (lokal, serverga yuborilmaydi).
@@ -67,10 +67,10 @@ class AppState extends ChangeNotifier {
     if (dark != null) _themeMode = dark ? ThemeMode.dark : ThemeMode.light;
 
     _token = SessionStore.token;
-    _pinfl = SessionStore.pinfl;
+    _passport = SessionStore.passport;
     _userName = SessionStore.userName;
     _avatarPath = SessionStore.avatarPath;
-    _authed = _token != null || _pinfl != null || SessionStore.isGuest;
+    _authed = _token != null || _passport != null || SessionStore.isGuest;
 
     if (_token != null) ApiClient.instance.setToken(_token);
     notifyListeners();
@@ -93,20 +93,20 @@ class AppState extends ChangeNotifier {
 
   /// Login/registratsiya muvaffaqiyatli tugagach chaqiriladi (ADR-021 —
   /// `/auth/login|register` javobidagi token jufti shu yerga uzatiladi).
-  void login({String? pinfl, String? name, String? token, String? refreshToken}) {
+  void login({String? passport, String? name, String? token, String? refreshToken}) {
     _authed = true;
-    _pinfl = pinfl;
+    _passport = passport;
     _userName = name;
     _token = token;
     ApiClient.instance.setToken(token);
-    SessionStore.saveSession(token: token, refreshToken: refreshToken, pinfl: pinfl, name: name);
+    SessionStore.saveSession(token: token, refreshToken: refreshToken, passport: passport, name: name);
     notifyListeners();
   }
 
   void loginAsGuest() {
     _authed = true;
     _userName = null;
-    _pinfl = null;
+    _passport = null;
     _token = null;
     ApiClient.instance.setToken(null);
     SessionStore.saveGuest();
@@ -118,7 +118,7 @@ class AppState extends ChangeNotifier {
     AuthApi().logout();
     _authed = false;
     _userName = null;
-    _pinfl = null;
+    _passport = null;
     _token = null;
     aiSessionId = null;
     _myTicket = null;

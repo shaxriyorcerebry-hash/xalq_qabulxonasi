@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
+import '../core/theme.dart';
 import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import '../widgets/custom_3d_drawer.dart';
@@ -148,7 +149,7 @@ class _CreativeBottomBar extends StatelessWidget {
             color: scheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(24),
             boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.07), blurRadius: 18, offset: const Offset(0, 6)),
+              BoxShadow(color: AppColors.navy.withValues(alpha: 0.10), blurRadius: 22, offset: const Offset(0, 8)),
             ],
           ),
           child: Row(
@@ -165,8 +166,23 @@ class _CreativeBottomBar extends StatelessWidget {
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     padding: const EdgeInsets.symmetric(vertical: 9),
                     decoration: BoxDecoration(
-                      color: selected ? scheme.primary : Colors.transparent,
+                      // ⚠️ Gradient va soya **doim** beriladi, faqat shaffofga
+                      // o'tadi. `null` ga o'tkazilsa `BoxDecoration.lerp` ni
+                      // to'g'ri interpolatsiya qila olmaydi va tab almashganda
+                      // eski tabda xira kulrang dog' qolib ketardi.
+                      gradient: LinearGradient(
+                        colors: selected
+                            ? AppGradients.brand
+                            : const [Colors.transparent, Colors.transparent],
+                      ),
                       borderRadius: BorderRadius.circular(18),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navy.withValues(alpha: selected ? 0.32 : 0),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,

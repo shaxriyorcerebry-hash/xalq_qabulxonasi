@@ -47,7 +47,7 @@ void main() {
 
     final m = Murojaat.fromApi(j);
     expect(m.status, MurojaatStatus.bajarildi);
-    expect(m.directionName, 'Elektr tarmoqlari — Yunusobod');
+    expect(m.direction[Lang.uz], 'Elektr tarmoqlari — Yunusobod');
     expect(m.category[Lang.uz], 'Kommunal — yoritish');
     expect(m.response?[Lang.uz], 'Chiroqlar almashtirildi.');
     expect(m.reopenCount, 1);
@@ -64,7 +64,63 @@ void main() {
       'created_at': '2026-07-18T10:00:00+05:00',
     });
     expect(m.category[Lang.uz], 'Suv ta\'minoti');
-    expect(m.directionName, 'Suvoqova');
+    expect(m.direction[Lang.uz], 'Suvoqova');
     expect(m.status, MurojaatStatus.yangi);
+  });
+
+  // Backend 2026-07-28 dan `direction`/`issue` ni ko'p tilli obyekt qilib
+  // qaytaradi: `{id, name, name_uz, name_ru}`.
+  test('yangi shakl: direction + issue obyektlari, ko\'p tilli', () {
+    final m = Murojaat.fromApi({
+      'id': 7,
+      'number': 'XQ-2026-000007',
+      'status': 'UNASSIGNED',
+      'created_at': '2026-07-28T14:09:15Z',
+      'reception_target': 'hokim',
+      'direction': {
+        'id': 7,
+        'name': 'Ijtimoiy himoya',
+        'name_uz': 'Ijtimoiy himoya',
+        'name_ru': 'Социальная защита',
+      },
+      'issue': {'id': 21, 'name': 'Nafaqa', 'name_uz': 'Nafaqa', 'name_ru': 'Пенсия'},
+    });
+
+    expect(m.receptionTarget, 'hokim');
+    expect(m.direction[Lang.uz], 'Ijtimoiy himoya');
+    expect(m.direction[Lang.ru], 'Социальная защита');
+    // Tarjima berilmagan til o'zbekchaga tushadi.
+    expect(m.direction[Lang.en], 'Ijtimoiy himoya');
+    expect(m.issue[Lang.ru], 'Пенсия');
+  });
+
+  test('«Boshqa masala» → issue: null, qator ko\'rsatilmaydi', () {
+    final m = Murojaat.fromApi({
+      'id': 8,
+      'number': 'XQ-2026-000008',
+      'status': 'NEW',
+      'created_at': '2026-07-28T14:09:15Z',
+      'direction': {'id': 3, 'name': 'Yer resurslari'},
+      'issue': null,
+    });
+
+    expect(m.direction[Lang.uz], 'Yer resurslari');
+    expect(m.issue, isEmpty);
+  });
+
+  test('attachments — file_url (DB kaliti) o\'qiladi', () {
+    final m = Murojaat.fromApi({
+      'id': 9,
+      'number': 'XQ-2026-000009',
+      'status': 'NEW',
+      'created_at': '2026-07-28T14:09:15Z',
+      'attachments': [
+        {'id': 'att_1', 'file_url': 'https://example.uz/lamp.jpg', 'mime': 'image/jpeg'},
+      ],
+    });
+
+    expect(m.attachments, hasLength(1));
+    expect(m.attachments.first.url, 'https://example.uz/lamp.jpg');
+    expect(m.attachments.first.isImage, isTrue);
   });
 }

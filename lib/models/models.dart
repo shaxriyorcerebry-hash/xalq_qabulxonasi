@@ -40,6 +40,27 @@ class ReceptionPoint {
         sortOrder: (j['sort_order'] ?? 0) as int,
         receptionTarget: j['reception_target'] as String?,
       );
+
+  /// **Onlayn ariza** uchun tanlanadigan manzillar.
+  ///
+  /// **Prezident Xalq qabulxonasiga ariza yuborilmaydi** (2026-07-30 qarori) —
+  /// onlayn murojaat faqat **hokim qabuliga** ketadi. Server ro'yxatida manzil
+  /// qolaverishi mumkin, filtr ilova tomonida.
+  ///
+  /// ⚠️ **Navbat olishga taalluqli emas:** u yerda Prezident Xalq qabulxonasi
+  /// ham ko'rinadi va navbat **doim** olinadi (vaqt cheklovi shaxsiy qabul
+  /// jadvalidagi yozuvga qarab qo'llanadi — `ReceptionWindow`).
+  ///
+  /// ⚠️ Ilgari yuborilgan murojaat tafsilotida `reception_target: prezident`
+  /// baribir ko'rsatiladi (fuqaro o'z tarixini to'liq ko'rishi kerak).
+  ///
+  /// Agar filtrdan **hech narsa qolmasa** (masalan backend nomlashni butunlay
+  /// o'zgartirsa) — asl ro'yxat qaytariladi: bo'sh tanlov ekranni umuman
+  /// ishlamaydigan qilib qo'yadi, bu esa yomonroq.
+  static List<ReceptionPoint> selectable(List<ReceptionPoint> all) {
+    final kept = all.where((p) => p.target != 'prezident').toList();
+    return kept.isEmpty ? all : kept;
+  }
 }
 
 // ── Yo'nalish ichidagi masala (directions[].issues[]) ───────────────
@@ -351,13 +372,86 @@ class StatusEvent {
   const StatusEvent({required this.status, required this.at, this.note});
 }
 
+/// Murojaatga biriktirilgan fayl — ilovada **faqat ko'rsatiladi**,
+/// yuborilgandan keyin o'zgartirib yoki o'chirib bo'lmaydi.
+class MurojaatAttachment {
+  final String url;
+  final String name;
+
+  const MurojaatAttachment({required this.url, this.name = ''});
+
+  /// Rasm ekanini kengaytmadan aniqlaymiz — shunda ko'rib chiqish uchun
+  /// eskiz (thumbnail) ko'rsatiladi, boshqa turlar uchun fayl ikonkasi.
+  bool get isImage {
+    final u = url.toLowerCase();
+    return u.endsWith('.jpg') || u.endsWith('.jpeg') || u.endsWith('.png') || u.endsWith('.webp');
+  }
+
+  factory MurojaatAttachment.fromJson(Map<String, dynamic> j) {
+    // Backend maydon nomi hali qat'iy emas — ehtimoliy variantlar o'qiladi.
+    final url = '${j['url'] ?? j['file_url'] ?? j['path'] ?? j['file'] ?? ''}';
+    return MurojaatAttachment(
+      url: url,
+      name: '${j['name'] ?? j['filename'] ?? j['original_name'] ?? ''}',
+    );
+  }
+}
+
+/// `int` yoki raqamli satrni `int?` ga aylantiradi.
+int? _asInt(dynamic v) => v is int ? v : int.tryParse('${v ?? ''}');
+
+/// Bitta satrni uchala tilga qo'yadi (backend bir tilda bergan holat).
+Map<Lang, String> _localized(String s) =>
+    s.isEmpty ? const {} : {for (final l in Lang.values) l: s};
+
+/// `{id, name, name_uz, name_ru}` obyektidan ko'p tilli nom yig'adi.
+///
+/// `null` (masalan «Boshqa masala» → `issue: null`) yoki nomsiz obyekt
+/// uchun bo'sh map qaytadi — ekran bunday qatorni umuman chizmaydi.
+/// Tarjima bo'lmasa o'zbekchaga tushadi.
+Map<Lang, String> _localizedName(dynamic v) {
+  if (v is! Map) return const {};
+  final uz = '${v['name_uz'] ?? v['name'] ?? ''}';
+  if (uz.isEmpty) return const {};
+  String pick(String key) {
+    final s = v[key];
+    return (s == null || '$s'.isEmpty) ? uz : '$s';
+  }
+
+  return {
+    Lang.uz: uz,
+    Lang.ru: pick('name_ru'),
+    Lang.en: pick('name_en'),
+  };
+}
+
 class Murojaat {
   final String id; // ichki id
   final String number; // XQ-2026-NNNNNN (ko'rsatiladi)
   final Map<Lang, String> title;
   final Map<Lang, String> body;
   final Map<Lang, String> category; // TZ kategoriya
-  final String directionName; // tashkilot / yo'nalish
+
+  /// Yo'nalish — backend `{id, name, name_uz, name_ru}` obyekti sifatida
+  /// qaytaradi (2026-07-28 dan), shuning uchun ko'p tilli saqlanadi.
+  final Map<Lang, String> direction;
+
+  /// Murojaat kimga yuborilgan — `prezident` | `hokim`
+  /// (`POST /applications` dagi `reception_target`).
+  final String? receptionTarget;
+
+  /// Yo'nalish ichidagi aniq masala. «Boshqa masala» tanlansa server
+  /// `issue: null` qaytaradi — bunda bo'sh qoladi.
+  final Map<Lang, String> issue;
+
+  /// Server nom o'rniga faqat **id** bergan holat uchun. Nomni ilova
+  /// `/kiosk/directions` ma'lumotnomasidan (tokensiz) topib oladi.
+  final int? directionId;
+  final int? issueId;
+
+  /// Biriktirilgan fayllar — **faqat ko'rish** uchun (o'zgartirib bo'lmaydi).
+  final List<MurojaatAttachment> attachments;
+
   final MurojaatPriority priority;
   final DateTime createdAt;
   final MurojaatStatus status;
@@ -374,7 +468,12 @@ class Murojaat {
     required this.title,
     required this.body,
     required this.category,
-    required this.directionName,
+    this.direction = const {},
+    this.receptionTarget,
+    this.issue = const {},
+    this.directionId,
+    this.issueId,
+    this.attachments = const [],
     this.priority = MurojaatPriority.normal,
     required this.createdAt,
     required this.status,
@@ -387,7 +486,6 @@ class Murojaat {
   });
 
   bool get canCancel => cancellableStatuses.contains(status);
-  bool get needsInfo => status == MurojaatStatus.malumotKutilmoqda;
   bool get awaitingConfirm => status == MurojaatStatus.bajarildi;
 
   /// Murojaat hali ishlanmoqdami (deadline sanog'i shunda ko'rsatiladi).
@@ -425,7 +523,20 @@ class Murojaat {
       title: l('${j['title'] ?? ''}'),
       body: l('${j['body'] ?? ''}'),
       category: l(nameOf(j['category'], j['category_name'])),
-      directionName: nameOf(j['organization'], j['organization_name']),
+      // Yo'nalish/masala — 2026-07-28 dan `{id, name, name_uz, name_ru}`
+      // obyekti. Eski `organization` shakli ham qo'llab-quvvatlanadi.
+      direction: _localizedName(j['direction']).isEmpty
+          ? _localized(nameOf(j['organization'], j['organization_name'] ?? j['direction_name']))
+          : _localizedName(j['direction']),
+      issue: _localizedName(j['issue']),
+      // Nom kelmasa ham id qoladi — ekran uni ma'lumotnomadan tarjima qiladi.
+      directionId: _asInt(j['direction_id'] ?? (j['direction'] is Map ? j['direction']['id'] : null)),
+      issueId: _asInt(j['issue_id'] ?? (j['issue'] is Map ? j['issue']['id'] : null)),
+      receptionTarget: j['reception_target'] as String?,
+      attachments: ((j['attachments'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((a) => MurojaatAttachment.fromJson(a.cast<String, dynamic>()))
+          .toList(),
       priority: MurojaatPriority.values.asNameMap()[j['priority']] ?? MurojaatPriority.normal,
       createdAt: DateTime.tryParse('${j['created_at']}')?.toLocal() ?? DateTime.now(),
       status: murojaatStatusFromApi(j['status'] as String?),
@@ -451,6 +562,9 @@ class Murojaat {
     int? rating,
     int? reopenCount,
     int? confirmations,
+    int? directionId,
+    int? issueId,
+    String? receptionTarget,
   }) =>
       Murojaat(
         id: id,
@@ -458,7 +572,12 @@ class Murojaat {
         title: title,
         body: body,
         category: category,
-        directionName: directionName,
+        direction: direction,
+        receptionTarget: receptionTarget ?? this.receptionTarget,
+        issue: issue,
+        directionId: directionId ?? this.directionId,
+        issueId: issueId ?? this.issueId,
+        attachments: attachments,
         priority: priority,
         createdAt: createdAt,
         status: status ?? this.status,

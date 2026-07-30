@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../../api/applications_api.dart';
 import '../../core/app_state.dart';
+import '../../core/directory_store.dart';
 import '../../core/l10n.dart';
+import '../../core/submission_store.dart';
+import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/deadline_countdown.dart';
@@ -24,6 +27,93 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
   late Murojaat _m = widget.murojaat;
   String? _flash;
   bool _busy = false;
+
+  /// Shu qurilmadan yuborilgan bo'lsa — tanlangan yo'l (yo'nalish/masala).
+  /// Server bu maydonlarni qaytarmaydi, shuning uchun zaxira manba.
+  SubmittedChoice? _localChoice;
+
+  @override
+  void initState() {
+    super.initState();
+    _localChoice = SubmissionStore.read(_m.number);
+    // Ro'yxat (`/applications/mine`) qisqartirilgan yozuv qaytaradi — unda
+    // javob matni va biriktirilgan fayllar bo'lmasligi mumkin. To'liq
+    // yozuvni `/applications/{id}` dan olamiz: ekran darhol mavjud ma'lumot
+    // bilan ochiladi, qolgani kelgach o'zi to'ldiriladi.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDetail());
+  }
+
+  /// Yo'nalish nomi — **uch pog'onali** manba:
+  ///  1. Server nomni obyekt sifatida bergan (yangi kontrakt) — eng ishonchli
+  ///  2. Faqat `direction_id` kelgan → `/kiosk/directions` ma'lumotnomasidan
+  ///     tarjima qilinadi (tokensiz, barcha qurilmada ishlaydi)
+  ///  3. Ikkalasi ham bo'lmasa — shu qurilmada yuborilgan tanlov
+  String _directionName(Lang lang) {
+    final dir = DirectoryStore.instance;
+    final fromServer = _m.direction[lang] ?? '';
+    if (fromServer.isNotEmpty) return fromServer;
+
+    // Server yoki lokal nusxadagi **id** → ma'lumotnomadan joriy tilda nom.
+    final byId = dir.directionName(_m.directionId ?? _localChoice?.directionId, lang);
+    if (byId.isNotEmpty) return byId;
+
+    // Ma'lumotnoma hali yuklanmagan bo'lsa — yuborilgan paytdagi nom.
+    return _localChoice?.directionName ?? '';
+  }
+
+  /// Masala nomi — yo'nalish bilan bir xil zanjir.
+  String _issueName(Lang lang) {
+    final dir = DirectoryStore.instance;
+    final fromServer = _m.issue[lang] ?? '';
+    if (fromServer.isNotEmpty) return fromServer;
+
+    final byId = dir.issueName(_m.issueId ?? _localChoice?.issueId, lang);
+    if (byId.isNotEmpty) return byId;
+
+    return _localChoice?.issueName ?? '';
+  }
+
+  /// Kimga yuborilgan: avval server, bo'lmasa qurilmadagi nusxa.
+  String? get _receptionTarget => _m.receptionTarget ?? _localChoice?.receptionTarget;
+
+  /// Tafsilotni **ikkita manbadan** to'ldiradi (parallel so'rov):
+  ///
+  ///  • `GET /applications/{id}` — to'liq yozuv (matn, javob, fayllar, tarix)
+  ///  • `GET /applications/track/{number}` — **ommaviy** endpoint; u
+  ///    `direction_id` va `reception_target` ni ishonchli qaytaradi
+  ///
+  /// Nega ikkalasi: `mine`/`{id}` javobida yo'nalish maydoni bo'lmasligi
+  /// mumkin (backend yangi kontrakti hali deploy qilinmagan bo'lsa), `track`
+  /// esa `direction_id` ni allaqachon beradi. Yetishmagan maydon shundan
+  /// to'ldiriladi — natijada yo'nalish **barcha qurilmada** va eski
+  /// murojaatlarda ham ko'rinadi.
+  Future<void> _loadDetail() async {
+    final detail = _safe(() => _api.fetchDetail(_m.id));
+    final tracked = _safe(() => _api.track(_m.number));
+    final results = await Future.wait([detail, tracked]);
+    if (!mounted) return;
+
+    var next = (results[0] as Murojaat?) ?? _m;
+    final track = results[1] as TrackResult?;
+
+    // `track` faqat to'ldiradi — to'liq yozuvdagi qiymatni bosib o'tmaydi.
+    if (track != null) {
+      next = next.copyWith(
+        directionId: next.directionId ?? track.directionId,
+        receptionTarget: next.receptionTarget ?? track.receptionTarget,
+      );
+    }
+    setState(() => _m = next);
+  }
+
+  /// Xatoni yutib `null` qaytaradi — bitta manba yiqilsa ikkinchisi ishlaydi.
+  Future<T?> _safe<T>(Future<T?> Function() action) async {
+    try {
+      return await action();
+    } catch (_) {
+      return null;
+    }
+  }
 
   void _apply(Murojaat updated, String flash) {
     setState(() {
@@ -63,18 +153,6 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
     _apply(
       _m.copyWith(status: MurojaatStatus.bekorQilindi, history: [..._m.history, _ev(MurojaatStatus.bekorQilindi)]),
       app.t.cancelDone,
-    );
-  }
-
-  Future<void> _provideInfo(AppState app) async {
-    // POST /applications/{id}/info (PENDING_INFO → IN_PROGRESS).
-    final info = await _sheet(app, title: app.t.provideInfo, hint: app.t.provideInfoHint, required: true);
-    if (info == null) return;
-    final ok = await _run(app, () => _api.provideInfo(_m.id, text: info));
-    if (!ok) return;
-    _apply(
-      _m.copyWith(status: MurojaatStatus.jarayonda, history: [..._m.history, _ev(MurojaatStatus.jarayonda)]),
-      app.t.infoSent,
     );
   }
 
@@ -136,17 +214,33 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
                 key: ValueKey(_m.status),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: meta.color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: meta.color.withValues(alpha: 0.35)),
+                  // Status rangidan yumshoq gradient tus — tekis fondan boyroq.
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      meta.color.withValues(alpha: 0.16),
+                      meta.color.withValues(alpha: 0.06),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(
                   children: [
-                    Icon(meta.icon, color: meta.color),
-                    const SizedBox(width: 12),
+                    Container(
+                      width: 46,
+                      height: 46,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: meta.color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(meta.icon, color: meta.color, size: 23),
+                    ),
+                    const SizedBox(width: 14),
                     Expanded(child: Text(meta.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: meta.color))),
                     if (_m.isOverdue)
-                      _tag(const Color(0xFFD24B4B), t.overdue, Icons.timer_off_outlined),
+                      _tag(AppColors.danger, t.overdue, Icons.timer_off_outlined),
                   ],
                 ),
               ),
@@ -154,12 +248,25 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
             const SizedBox(height: 20),
             Text(_m.title[lang]!, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
             const SizedBox(height: 12),
-            _meta(context, Icons.category_outlined, '${t.categoryLabel}: ${_m.category[lang]!}'),
-            const SizedBox(height: 6),
-            _meta(context, Icons.apartment_outlined, _m.directionName),
-            const SizedBox(height: 6),
-            _meta(context, Icons.flag_outlined, '${t.priorityLabel}: ${StatusMeta.priority(_m.priority, t).label}'),
-            const SizedBox(height: 6),
+            // Murojaat yo'li: kimga → yo'nalish → masala. Server bu
+            // maydonlarni bo'sh qaytarishi mumkin (biriktirilmagan bo'lsa) —
+            // bunda qator umuman chizilmaydi, yarim qator qolmaydi.
+            if (t.receptionTargetName(_receptionTarget).isNotEmpty) ...[
+              _meta(context, Icons.account_balance_outlined,
+                  '${t.arizaTargetLabel}: ${t.receptionTargetName(_receptionTarget)}'),
+              const SizedBox(height: 6),
+            ],
+            if (_directionName(lang).isNotEmpty) ...[
+              _meta(context, Icons.list_alt_outlined, '${t.directionLabel}: ${_directionName(lang)}'),
+              const SizedBox(height: 6),
+            ],
+            if (_issueName(lang).isNotEmpty) ...[
+              _meta(context, Icons.help_outline, '${t.issueLabel}: ${_issueName(lang)}'),
+              const SizedBox(height: 6),
+            ],
+            // Kategoriya va ustuvorlik ko'rsatilmaydi: fuqaro ilovada ularni
+            // tanlamaydi (murojaat yo'li «kimga → yo'nalish → masala»),
+            // shuning uchun bu qatorlar unga hech narsa aytmaydi.
             _meta(context, Icons.event, '${t.submittedLabel}: ${fmtDate(_m.createdAt)}'),
             if (_m.deadline != null) ...[
               const SizedBox(height: 6),
@@ -176,6 +283,14 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
             ],
             const SizedBox(height: 18),
             Text(_m.body[lang]!, style: TextStyle(fontSize: 14.5, height: 1.45, color: scheme.onSurface.withValues(alpha: 0.85))),
+
+            // ── Biriktirilgan fayllar (faqat ko'rish) ──
+            if (_m.attachments.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(t.attachedFilesLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              _Attachments(items: _m.attachments),
+            ],
 
             // ── Mas'ul javobi ──
             if (_m.response != null) ...[
@@ -197,7 +312,7 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
                   ...List.generate(5, (i) => Icon(
                         i < _m.rating! ? Icons.star_rounded : Icons.star_outline_rounded,
                         size: 20,
-                        color: const Color(0xFFE0A81E),
+                        color: AppColors.warning,
                       )),
                 ],
               ),
@@ -267,17 +382,6 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
               ),
             ),
           ],
-        ),
-      ]);
-    }
-
-    if (_m.needsInfo) {
-      widgets.addAll([
-        const SizedBox(height: 22),
-        FilledButton.icon(
-          onPressed: () => _provideInfo(app),
-          icon: const Icon(Icons.upload_file_outlined, size: 20),
-          label: Text(t.provideInfo),
         ),
       ]);
     }
@@ -370,7 +474,7 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
                       icon: Icon(
                         i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
                         size: 40,
-                        color: const Color(0xFFE0A81E),
+                        color: AppColors.warning,
                       ),
                     );
                   }),
@@ -451,6 +555,78 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
       );
 }
 
+/// Biriktirilgan fayllar — **faqat ko'rish**. Yuborilgandan keyin fayllarni
+/// o'zgartirib yoki o'chirib bo'lmaydi, shuning uchun bu yerda hech qanday
+/// amal tugmasi yo'q: rasmlar eskiz sifatida, boshqa turlar nom bilan.
+class _Attachments extends StatelessWidget {
+  final List<MurojaatAttachment> items;
+  const _Attachments({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: items.map((a) {
+        if (a.isImage && a.url.isNotEmpty) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              a.url,
+              width: 84,
+              height: 84,
+              fit: BoxFit.cover,
+              // Rasm yuklanmasa (havola eskirgan/ruxsat yo'q) — neytral blok.
+              errorBuilder: (_, _, _) => _fileChip(scheme, a.name),
+              loadingBuilder: (context, child, progress) => progress == null
+                  ? child
+                  : Container(
+                      width: 84,
+                      height: 84,
+                      color: scheme.surfaceContainerLow,
+                      alignment: Alignment.center,
+                      child: const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+            ),
+          );
+        }
+        return _fileChip(scheme, a.name);
+      }).toList(),
+    );
+  }
+
+  Widget _fileChip(ColorScheme scheme, String name) => Container(
+        width: 84,
+        height: 84,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.insert_drive_file_outlined, size: 26, color: scheme.primary),
+            if (name.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 9.5, color: scheme.onSurface.withValues(alpha: 0.7)),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
 /// Holat tarixi — vertikal timeline (eng eski → yangi).
 class _Timeline extends StatelessWidget {
   final List<StatusEvent> events;
@@ -475,7 +651,14 @@ class _Timeline extends StatelessWidget {
                     width: 12,
                     height: 12,
                     margin: const EdgeInsets.only(top: 2),
-                    decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle),
+                    decoration: BoxDecoration(
+                      color: meta.color,
+                      shape: BoxShape.circle,
+                      // Nuqta atrofida yumshoq rangli nur — timeline jonliroq.
+                      boxShadow: [
+                        BoxShadow(color: meta.color.withValues(alpha: 0.45), blurRadius: 8, spreadRadius: 1),
+                      ],
+                    ),
                   ),
                   if (!isLast)
                     Expanded(child: Container(width: 2, color: scheme.outlineVariant)),

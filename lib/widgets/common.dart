@@ -5,11 +5,16 @@ import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
 import '../core/l10n.dart';
+import '../core/theme.dart';
+import '../splash/medal.dart';
 
 /// Til tanlagich — segmentli kichik tugmalar (UZ / RU / EN).
+///
+/// [onDark] — to'q ko'k fon ustida (drawer, login) oq uslubga o'tadi.
 class LanguageSwitch extends StatelessWidget {
   final bool compact;
-  const LanguageSwitch({super.key, this.compact = false});
+  final bool onDark;
+  const LanguageSwitch({super.key, this.compact = false, this.onDark = false});
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +23,7 @@ class LanguageSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        color: onDark ? Colors.white.withValues(alpha: 0.14) : scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(11),
       ),
       child: Row(
@@ -31,7 +36,9 @@ class LanguageSwitch extends StatelessWidget {
               duration: const Duration(milliseconds: 180),
               padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 13, vertical: 7),
               decoration: BoxDecoration(
-                color: selected ? scheme.primary : Colors.transparent,
+                color: selected
+                    ? (onDark ? Colors.white : scheme.primary)
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -39,7 +46,11 @@ class LanguageSwitch extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : scheme.onSurface.withValues(alpha: 0.6),
+                  color: selected
+                      ? (onDark ? AppColors.navy : Colors.white)
+                      : (onDark
+                          ? Colors.white.withValues(alpha: 0.85)
+                          : scheme.onSurface.withValues(alpha: 0.6)),
                 ),
               ),
             ),
@@ -128,40 +139,17 @@ class SectionLabel extends StatelessWidget {
   }
 }
 
-/// Brend logosi (yumaloq).
+/// Brend logosi — ilovaning **yagona** logotipi.
+///
+/// Ilgari bu yerda alohida PNG ishlatilardi, splash va login esa [Medal]
+/// chizardi: bir ilovada ikki xil logotip ko'rinardi (ranglari va nisbatlari
+/// farq qilardi). Endi hamma joyda aynan bitta manba — [Medal].
 class BrandLogo extends StatelessWidget {
   final double size;
   const BrandLogo({super.key, this.size = 64});
 
   @override
-  Widget build(BuildContext context) {
-    // Rasmni kerakli o'lchamda dekodlash — katta PNG xotirani band qilmasin.
-    final dpr = MediaQuery.maybeOf(context)?.devicePixelRatio ?? 2.0;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Image.asset(
-        'assets/images/xalq_qabulxona_icon.png',
-        fit: BoxFit.cover,
-        cacheWidth: (size * dpr).ceil(),
-        errorBuilder: (context, error, stack) => Container(
-          color: Theme.of(context).colorScheme.primary,
-          child: const Icon(Icons.account_balance, color: Colors.white),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => RepaintBoundary(child: Medal(size: size));
 }
 
 /// Profil rasmi — doira ichida. Rasm bo'lmasa ism bosh harflari ko'rsatiladi.
@@ -172,7 +160,10 @@ class ProfileAvatar extends StatelessWidget {
   final double size;
   final String? name;
 
-  const ProfileAvatar({super.key, required this.path, this.size = 44, this.name});
+  /// To'q ko'k fon ustida (drawer) — oq bosh harflar va yorug' to'ldirish.
+  final bool onDark;
+
+  const ProfileAvatar({super.key, required this.path, this.size = 44, this.name, this.onDark = false});
 
   /// Ismdan bosh harflar (masalan "Valiyev Ali" → "VA").
   String get _initials {
@@ -187,14 +178,19 @@ class ProfileAvatar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final file = path == null ? null : File(path!);
     final hasImage = file != null && file.existsSync();
+    final accent = onDark ? Colors.white : scheme.primary;
 
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: scheme.primary.withValues(alpha: 0.12),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.35), width: 1.5),
+        color: onDark
+            ? Colors.white.withValues(alpha: 0.18)
+            : scheme.primary.withValues(alpha: 0.12),
+        border: onDark
+            ? null
+            : Border.all(color: scheme.primary.withValues(alpha: 0.35), width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
@@ -206,16 +202,16 @@ class ProfileAvatar extends StatelessWidget {
               fit: BoxFit.cover,
               // Xotira uchun: rasm ekrandagi o'lchamda dekodlanadi.
               cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
-              errorBuilder: (_, _, _) => Icon(Icons.person, size: size * 0.55, color: scheme.primary),
+              errorBuilder: (_, _, _) => Icon(Icons.person, size: size * 0.55, color: accent),
             )
           : (_initials.isEmpty
-              ? Icon(Icons.person, size: size * 0.55, color: scheme.primary)
+              ? Icon(Icons.person, size: size * 0.55, color: accent)
               : Text(
                   _initials,
                   style: TextStyle(
                     fontSize: size * 0.36,
                     fontWeight: FontWeight.w800,
-                    color: scheme.primary,
+                    color: accent,
                   ),
                 )),
     );

@@ -194,6 +194,10 @@ class AppData {
     );
   }
 
+  /// Demo yo'nalish nomi — uchala tilga bir xil qiymat qo'yadi.
+  static Map<Lang, String> _dir(String name) =>
+      {for (final l in Lang.values) l: name};
+
   // ── Murojaatlar (ADR-011 / TZ §4 — hali API yo'q, mock) ───────────
   static List<Murojaat> demoMurojaatlar() {
     final now = DateTime.now();
@@ -215,7 +219,7 @@ class AppData {
           Lang.en: 'Asked which documents are needed to apply for the subsidy.',
         },
         category: const {Lang.uz: 'Uy-joy va kommunal', Lang.ru: 'Жильё и ЖКХ', Lang.en: 'Housing & utilities'},
-        directionName: 'Uy-joy kommunal bo\'limi',
+        direction: _dir('Uy-joy kommunal bo\'limi'),
         priority: MurojaatPriority.normal,
         createdAt: ago(6),
         status: MurojaatStatus.bajarildi,
@@ -247,7 +251,7 @@ class AppData {
           Lang.en: 'Salary has not been paid for 2 months.',
         },
         category: const {Lang.uz: 'Mehnat huquqlari', Lang.ru: 'Трудовые права', Lang.en: 'Labor rights'},
-        directionName: 'Yuridik masalalar bo\'limi',
+        direction: _dir('Yuridik masalalar bo\'limi'),
         priority: MurojaatPriority.urgent,
         createdAt: ago(3),
         status: MurojaatStatus.jarayonda,
@@ -274,7 +278,7 @@ class AppData {
           Lang.en: 'Dispute over the boundaries of the plot.',
         },
         category: const {Lang.uz: 'Yer va qurilish', Lang.ru: 'Земля и строительство', Lang.en: 'Land & construction'},
-        directionName: 'Yer resurslari bo\'limi',
+        direction: _dir('Yer resurslari bo\'limi'),
         priority: MurojaatPriority.normal,
         createdAt: ago(2),
         status: MurojaatStatus.malumotKutilmoqda,
@@ -305,7 +309,7 @@ class AppData {
           Lang.en: 'Street lamps in the neighborhood have not worked for 2 weeks.',
         },
         category: const {Lang.uz: 'Obodonlashtirish', Lang.ru: 'Благоустройство', Lang.en: 'Amenities'},
-        directionName: 'Murojaatlarni qabul bo\'limi',
+        direction: _dir('Murojaatlarni qabul bo\'limi'),
         priority: MurojaatPriority.normal,
         createdAt: now.subtract(const Duration(hours: 6)),
         status: MurojaatStatus.yangi,
@@ -329,7 +333,7 @@ class AppData {
           Lang.en: 'Appeal regarding allowance assignment.',
         },
         category: const {Lang.uz: 'Ijtimoiy himoya', Lang.ru: 'Соцзащита', Lang.en: 'Social protection'},
-        directionName: 'Ijtimoiy himoya bo\'limi',
+        direction: _dir('Ijtimoiy himoya bo\'limi'),
         priority: MurojaatPriority.normal,
         createdAt: ago(20),
         status: MurojaatStatus.yopildi,

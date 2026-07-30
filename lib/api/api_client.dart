@@ -7,7 +7,7 @@ import '../core/session_store.dart';
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
-  const ApiException(this.message, {this.statusCode});
+  const ApiException(this.message, {this.statusCode, this.isNetwork = false});
 
   bool get isNotFound => statusCode == 404;
 
@@ -17,6 +17,10 @@ class ApiException implements Exception {
   /// Rate-limit (backend: login 5/daq, validate 10/daq) — "biroz kuting".
   bool get isRateLimited => statusCode == 429;
 
+  /// Ulanib bo'lmadi yoki javob kelmadi (server javobi umuman yo'q).
+  /// UI shunda «internetni tekshiring» deydi, «server xatosi» emas.
+  final bool isNetwork;
+
   @override
   String toString() => 'ApiException($statusCode): $message';
 }
@@ -24,6 +28,7 @@ class ApiException implements Exception {
 /// Yagona Dio klient. Barcha API service'lar shundan foydalanadi.
 class ApiClient {
   ApiClient._() {
+    _installRetryInterceptor();
     _installRefreshInterceptor();
   }
 
@@ -110,15 +115,55 @@ class ApiClient {
     );
   }
 
+  /// Vaqtinchalik uzilishlarda so'rovni avtomatik qaytaradi.
+  ///
+  /// ⚠️ Faqat **ulanish** bosqichidagi xatolar qayta uriniladi
+  /// (`connectionTimeout`, `connectionError`) — bunda so'rov serverga
+  /// **yetib bormagan**, shuning uchun qayta yuborish xavfsiz.
+  /// `receiveTimeout` da server so'rovni allaqachon qabul qilgan bo'lishi
+  /// mumkin (masalan murojaat yozilgan), shuning uchun qaytarilmaydi —
+  /// aks holda dublikat yaratilardi.
+  void _installRetryInterceptor() {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onError: (e, handler) async {
+          final retriable = e.type == DioExceptionType.connectionTimeout ||
+              e.type == DioExceptionType.connectionError;
+          final attempt = (e.requestOptions.extra['retry_attempt'] as int?) ?? 0;
+
+          if (!retriable || attempt >= ApiConfig.retryCount) {
+            return handler.next(e);
+          }
+
+          // Har urinishda kutish ikkilanadi (0.7s → 1.4s).
+          await Future<void>.delayed(ApiConfig.retryDelay * (attempt + 1));
+          final req = e.requestOptions;
+          req.extra['retry_attempt'] = attempt + 1;
+          try {
+            return handler.resolve(await dio.fetch(req));
+          } catch (_) {
+            return handler.next(e);
+          }
+        },
+      ),
+    );
+  }
+
   /// Dio xatosini bir xil `ApiException`ga aylantiradi.
   ApiException toApiException(Object error) {
     if (error is DioException) {
       final code = error.response?.statusCode;
       final data = error.response?.data;
       final detail = data is Map && data['detail'] != null ? '${data['detail']}' : error.message;
-      return ApiException(detail ?? 'Tarmoq xatosi', statusCode: code);
+      // Server javobi umuman kelmagan → bu tarmoq muammosi.
+      final isNetwork = error.response == null;
+      return ApiException(
+        detail ?? 'Tarmoq xatosi',
+        statusCode: code,
+        isNetwork: isNetwork,
+      );
     }
     if (error is ApiException) return error;
-    return ApiException(error.toString());
+    return ApiException(error.toString(), isNetwork: true);
   }
 }

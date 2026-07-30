@@ -14,15 +14,15 @@ class SessionStore {
 
   static const _kToken = 'auth_token';
   static const _kRefresh = 'auth_refresh_token';
-  static const _kPinfl = 'auth_pinfl';
+  static const _kPassport = 'auth_passport';
   static const _kName = 'auth_name';
   static const _kGuest = 'auth_guest';
   static const _kLang = 'pref_lang';
   static const _kDark = 'pref_dark';
 
   /// Ilova qulfi paroli — **qurilmada** (Keystore/Keychain) saqlanadi.
-  /// ⚠️ Backend fuqaro auth'i PINFL bilan (ADR-021), parol serverда yo'q —
-  /// bu lokal himoya qatlami.
+  /// ⚠️ Parol **serverda ham** saqlanadi (2026-07-27) — bu nusxa faqat
+  /// ilovani qayta ochishdagi tezkor qulf uchun (oflayn tekshiruv).
   static const _kPassword = 'app_password';
 
   /// Profil rasmi — qurilmadagi fayl yo'li (lokal funksiya, serverga ketmaydi).
@@ -59,16 +59,16 @@ class SessionStore {
   // ── Sessiya ────────────────────────────────────────────────────────
   static String? get token => _cachedToken;
   static String? get refreshToken => _cachedRefresh;
-  static String? get pinfl => _p?.getString(_kPinfl);
+  static String? get passport => _p?.getString(_kPassport);
   static String? get userName => _p?.getString(_kName);
   static bool get isGuest => _p?.getBool(_kGuest) ?? false;
 
   /// Ro'yxatdan o'tgan/login qilgan foydalanuvchi.
-  static Future<void> saveSession({String? token, String? refreshToken, String? pinfl, String? name}) async {
+  static Future<void> saveSession({String? token, String? refreshToken, String? passport, String? name}) async {
     final p = _p;
     if (p == null) return;
     await p.setBool(_kGuest, false);
-    if (pinfl != null) await p.setString(_kPinfl, pinfl);
+    if (passport != null) await p.setString(_kPassport, passport);
     if (name != null) await p.setString(_kName, name);
     try {
       if (token != null) {
@@ -126,7 +126,7 @@ class SessionStore {
     final p = _p;
     if (p == null) return;
     await p.setBool(_kGuest, true);
-    await p.remove(_kPinfl);
+    await p.remove(_kPassport);
     await p.remove(_kName);
     await _clearTokens();
   }
@@ -134,7 +134,7 @@ class SessionStore {
   static Future<void> clearSession() async {
     final p = _p;
     if (p == null) return;
-    await p.remove(_kPinfl);
+    await p.remove(_kPassport);
     await p.remove(_kName);
     await p.setBool(_kGuest, false);
     await _clearTokens();

@@ -90,12 +90,17 @@ class ApplicationsApi {
 
   /// Murojaat yuboradi va murojaat raqamini (`XQ-2026-NNNNNN`) qaytaradi.
   ///
-  /// Shartnoma (2026-07-26): `{direction_id, issue_id?, reception_target,
+  /// Shartnoma (2026-07-26): `{direction_id?, issue_id?, reception_target,
   /// title, body, source:"mobile"}`. **Hudud yuborilmaydi** — backend uni
   /// fuqaro profilidan (register'da tanlangan tuman) oladi va o'sha tuman
   /// hokimi/mas'uliga yo'naltiradi.
+  ///
+  /// [directionId] va [issueId] **ixtiyoriy** (backend 2026-07-30 dan `null`
+  /// qabul qiladi): onlayn ariza formasida yo'nalish/masala tanlanmaydi —
+  /// murojaatni mas'ul xodim o'zi tasniflaydi. ⚠️ Navbat oqimida
+  /// (`POST /kiosk/tickets`) ular hamon **majburiy** — u yerga tegilmagan.
   Future<SubmitResult> submit({
-    required int directionId,
+    int? directionId,
     int? issueId,
     required String receptionTarget, // hokim | prezident
     required String title,
@@ -107,7 +112,7 @@ class ApplicationsApi {
   }) async {
     if (_live) {
       final res = await _client.dio.post('/applications', data: {
-        'direction_id': directionId,
+        'direction_id': ?directionId,
         'issue_id': ?issueId,
         'reception_target': receptionTarget,
         'title': title,
@@ -198,17 +203,6 @@ class ApplicationsApi {
     return res.statusCode == 200;
   }
 
-  /// `POST /applications/{id}/info` — `PENDING_INFO` javobi (TZ §11.6).
-  /// Backend maydoni — `body`.
-  Future<bool> provideInfo(String id, {required String text}) async {
-    if (!_live) {
-      await Future.delayed(const Duration(milliseconds: 350));
-      return true;
-    }
-    final res = await _client.dio.post('/applications/$id/info', data: {'body': text});
-    return res.statusCode == 200 || res.statusCode == 201;
-  }
-
   /// `POST /applications/{id}/reopen` — "Hal etilmadi", **izoh majburiy**.
   /// Backend maks 2 marta ruxsat beradi — 3-chisida 403/409 qaytadi.
   Future<bool> reopen(String id, {required String comment}) async {
@@ -220,7 +214,79 @@ class ApplicationsApi {
     return res.statusCode == 200;
   }
 
+  /// `GET /applications/track/{number}` — **ro'yxatdan o'tmasdan** murojaat
+  /// holatini bilish (TZ §10). Token talab qilinmaydi va javobda shaxsiy
+  /// ma'lumot bo'lmaydi — faqat raqam, holat, sana.
+  ///
+  /// Topilmasa `null` qaytaradi (`404`), tarmoq/server xatosida
+  /// [ApiException] otadi — ekran ikkalasini boshqacha ko'rsatadi.
+  Future<TrackResult?> track(String number) async {
+    try {
+      final res = await _client.dio.get('/applications/track/$number');
+      if (res.statusCode == 404) return null;
+      if (res.statusCode != 200 || res.data is! Map) {
+        throw ApiException('${res.data}', statusCode: res.statusCode);
+      }
+      return TrackResult.fromJson((res.data as Map).cast<String, dynamic>());
+    } catch (e) {
+      final api = _client.toApiException(e);
+      if (api.isNotFound) return null;
+      throw api;
+    }
+  }
+
   // TODO(base URL kelgach): kategoriya + hudud ro'yxatini API'dan olish —
   // javob kontrakti (icon/sla_minutes maydonlari) aniqlangach demo
   // `AppData.categories/regions` o'rniga ulanadi.
+}
+
+/// `GET /applications/track/{number}` javobi — ommaviy (tokensiz) qidiruv.
+///
+/// Server faqat shu maydonlarni qaytaradi: to'liq murojaat obyekti emas,
+/// shuning uchun [Murojaat] o'rniga alohida yengil model.
+class TrackResult {
+  final String number;
+  final MurojaatStatus status;
+  final MurojaatPriority priority;
+  final String title;
+  final DateTime createdAt;
+  final DateTime? completedAt;
+  final DateTime? closedAt;
+
+  /// Javobda yo'nalish **id** ko'rinishida keladi — nom `/kiosk/directions`
+  /// ma'lumotnomasidan olinadi (`DirectoryStore`).
+  final int? directionId;
+
+  /// `prezident` | `hokim`.
+  final String? receptionTarget;
+
+  const TrackResult({
+    required this.number,
+    required this.status,
+    required this.priority,
+    required this.title,
+    required this.createdAt,
+    this.completedAt,
+    this.closedAt,
+    this.directionId,
+    this.receptionTarget,
+  });
+
+  factory TrackResult.fromJson(Map<String, dynamic> j) {
+    DateTime? date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+    return TrackResult(
+      number: '${j['number'] ?? ''}',
+      status: murojaatStatusFromApi(j['status'] as String?),
+      // `Murojaat.fromApi` bilan bir xil usul — nomlar enum bilan mos.
+      priority: MurojaatPriority.values.asNameMap()['${j['priority']}'] ?? MurojaatPriority.normal,
+      title: '${j['title'] ?? ''}',
+      createdAt: date(j['created_at']) ?? DateTime.now(),
+      completedAt: date(j['completed_at']),
+      closedAt: date(j['closed_at']),
+      directionId: j['direction_id'] is int
+          ? j['direction_id'] as int
+          : int.tryParse('${j['direction_id'] ?? ''}'),
+      receptionTarget: j['reception_target'] as String?,
+    );
+  }
 }

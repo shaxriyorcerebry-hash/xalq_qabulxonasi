@@ -2,12 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/content_store.dart';
 import '../../core/l10n.dart';
 import '../../data/app_data.dart';
 import '../../data/info_data.dart';
 import '../../widgets/animations.dart';
-import '../../widgets/fx.dart';
 import '../../widgets/common.dart';
+
+/// Kirish animatsiyasi qo'llaniladigan elementlar soni — taxminan bitta
+/// ekranga sig'adigani. Qolganlari animatsiyasiz chiziladi.
+///
+/// ⚠️ Uzun ro'yxatda **har** elementga kechikish berish teskari ishlaydi:
+/// `ListView` elementni faqat ekranga kirganda quradi, ya'ni kechikish
+/// hisoblagichi ham **o'sha payt** boshlanadi. Sayyor qabulda 31 tashkilot
+/// bor edi (`40·i` → oxirgisi 1.2 s) va fuqaro pastga scroll qilganda
+/// kartalar o'rnida **bo'sh joy** ko'rar, ular sekin paydo bo'lardi.
+const int _animatedCount = 6;
+
+/// Ro'yxat elementini kirish animatsiyasiga o'raydi — faqat birinchi
+/// [_animatedCount] tasini. Qolganlari darhol, kechikishsiz chiziladi.
+Widget _staggered(int i, Widget child, {int stepMs = 40, int baseMs = 0}) => i < _animatedCount
+    ? FadeSlideIn(delay: Duration(milliseconds: baseMs + stepMs * i), child: child)
+    : child;
 
 /// Bo'lim tugmalari urg'u ranglari (info_kiosk bilan bir xil).
 const List<Color> _personalAccent = [Color(0xFF1E4B8F), Color(0xFF2563EB)];
@@ -60,8 +76,15 @@ class _QabulBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final steps = InfoData.qabulSteps[lang]!;
-    final docs = InfoData.qabulDocs[lang]!;
+
+    // Kontent serverdan (`/kiosk/info/reception`); kelmasa — lokal zaxira.
+    final remote = context.watch<ContentStore>().reception;
+    final steps = remote != null && remote.steps.isNotEmpty
+        ? remote.steps.map((s) => s[lang] ?? '').toList()
+        : InfoData.qabulSteps[lang]!;
+    final docs = remote != null && remote.docs.isNotEmpty
+        ? remote.docs.map((d) => d[lang] ?? '').toList()
+        : InfoData.qabulDocs[lang]!;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
@@ -128,9 +151,11 @@ class _QabulBody extends StatelessWidget {
         ),
         ...docs.indexed.map((e) {
           final (i, doc) = e;
-          return FadeSlideIn(
-            delay: Duration(milliseconds: 180 + 50 * i),
-            child: Padding(
+          return _staggered(
+            i,
+            baseMs: 180,
+            stepMs: 50,
+            Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Container(
                 padding: const EdgeInsets.all(14),
@@ -296,7 +321,9 @@ class _SectionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tilt3D(
+    // `Tilt3D` ataylab ishlatilmaydi: bu tugmalar uzun ro'yxatda (sayyor
+    // qabulda 30+ tashkilot) takrorlanadi. `InkWell` bosish javobi yetarli.
+    return Pressable(
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -379,8 +406,26 @@ class ShaxsiyQabulScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.watch<AppState>().t;
+    final app = context.watch<AppState>();
+    final t = app.t;
+    final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
+
+    // Jadval serverdan (`/kiosk/info/reception-schedule`); kelmasa — zaxira.
+    final remote = context.watch<ContentStore>().receptionSchedule;
+    final officials = remote != null && remote.officials.isNotEmpty
+        ? remote.officials
+            .map((o) => QabulOfficial(
+                  o.fullName[lang] ?? '',
+                  o.position[lang] ?? '',
+                  o.receptionDay[lang] ?? '',
+                  o.time,
+                  o.phone,
+                ))
+            .toList()
+        : InfoData.shaxsiyQabul;
+    final intro = remote?.intro[lang];
+    final note = remote?.note[lang];
 
     return Scaffold(
       appBar: AppBar(title: Text(t.jadvalPersonal)),
@@ -396,16 +441,19 @@ class ShaxsiyQabulScreen extends StatelessWidget {
                   color: _personalAccent.first.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(t.shaxsiyIntro,
-                    style: const TextStyle(fontSize: 13, height: 1.45)),
+                child: Text(
+                  (intro == null || intro.isEmpty) ? t.shaxsiyIntro : intro,
+                  style: const TextStyle(fontSize: 13, height: 1.45),
+                ),
               ),
             ),
             const SizedBox(height: 18),
-            ...InfoData.shaxsiyQabul.indexed.map((e) {
+            ...officials.indexed.map((e) {
               final (i, o) = e;
-              return FadeSlideIn(
-                delay: Duration(milliseconds: 60 + 40 * i),
-                child: Padding(
+              return _staggered(
+                i,
+                baseMs: 60,
+                Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Card(
                     child: Padding(
@@ -484,8 +532,10 @@ class ShaxsiyQabulScreen extends StatelessWidget {
                     Icon(Icons.info_outline, size: 19, color: scheme.primary),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(t.shaxsiyNote,
-                          style: const TextStyle(fontSize: 12.5, height: 1.45)),
+                      child: Text(
+                        (note == null || note.isEmpty) ? t.shaxsiyNote : note,
+                        style: const TextStyle(fontSize: 12.5, height: 1.45),
+                      ),
                     ),
                   ],
                 ),
@@ -526,7 +576,30 @@ class SayyorQabulScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.watch<AppState>().t;
+    final app = context.watch<AppState>();
+    final t = app.t;
+    final lang = app.lang;
+
+    // Sayyor qabul jadvali serverdan (`/kiosk/info/mobile-schedule`) —
+    // sanalar tez eskirgani uchun bu bo'lim jonli bo'lishi ayniqsa muhim.
+    final remote = context.watch<ContentStore>().mobileSchedule;
+    final orgs = remote != null && remote.orgs.isNotEmpty
+        ? remote.orgs
+            .map((o) => SayyorOrg(
+                  o.name[lang] ?? '',
+                  o.icon,
+                  // Serverda vaqt maydoni yo'q — o'rniga hudud ko'rsatiladi
+                  // (sana yonida), aniq manzil esa pastki qatorda.
+                  o.visits
+                      .map((v) => SayyorVisit(
+                            v.label,
+                            v.region[lang] ?? '',
+                            v.place[lang] ?? '',
+                          ))
+                      .toList(),
+                ))
+            .toList()
+        : InfoData.sayyorQabul;
 
     return Scaffold(
       appBar: AppBar(title: Text(t.jadvalMobile)),
@@ -535,11 +608,11 @@ class SayyorQabulScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             FadeSlideIn(child: SectionLabel(t.chooseOrg, icon: Icons.tour_outlined)),
-            ...InfoData.sayyorQabul.indexed.map((e) {
+            ...orgs.indexed.map((e) {
               final (i, org) = e;
-              return FadeSlideIn(
-                delay: Duration(milliseconds: 40 * i),
-                child: Padding(
+              return _staggered(
+                i,
+                Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _OrgButton(
                     org: org,
@@ -659,7 +732,9 @@ class _OrgButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Tilt3D(
+    // `Tilt3D` ataylab ishlatilmaydi: bu tugmalar uzun ro'yxatda (sayyor
+    // qabulda 30+ tashkilot) takrorlanadi. `InkWell` bosish javobi yetarli.
+    return Pressable(
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -731,15 +806,21 @@ class _FaqBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final items = InfoData.faq[lang]!;
+
+    // Savol-javob serverdan (`/kiosk/info/faq`); kelmasa — lokal zaxira.
+    final remote = context.watch<ContentStore>().faq;
+    final items = remote.isNotEmpty
+        ? remote.map((f) => [f.question[lang] ?? '', f.answer[lang] ?? '']).toList()
+        : InfoData.faq[lang]!;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: items.indexed.map((e) {
         final (i, qa) = e;
-        return FadeSlideIn(
-          delay: Duration(milliseconds: 60 * i),
-          child: Padding(
+        return _staggered(
+          i,
+          stepMs: 60,
+          Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Card(
               child: Theme(
@@ -842,11 +923,19 @@ class _ContactBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final lang = context.watch<AppState>().lang;
 
+    // Aloqa ma'lumotlari serverdan (`/kiosk/info/config`) — telefon yoki
+    // manzil o'zgarsa yangi build shart emas. Kelmasa lokal qiymat.
+    final cfg = context.watch<ContentStore>().contact;
+    String pick(String? remote, String local) =>
+        (remote == null || remote.isEmpty) ? local : remote;
+
+    final address = pick(cfg?.address[lang], AppConfig.address);
     final rows = <(IconData, String, String)>[
-      (Icons.place_outlined, t.addressLabel, AppConfig.address),
-      (Icons.call_outlined, t.phoneLabel2, AppConfig.phone),
-      (Icons.support_agent_outlined, t.trustPhoneLabel, AppConfig.trustPhone),
+      (Icons.place_outlined, t.addressLabel, address),
+      (Icons.call_outlined, t.phoneLabel2, pick(cfg?.phone, AppConfig.phone)),
+      (Icons.support_agent_outlined, t.trustPhoneLabel, pick(cfg?.trustPhone, AppConfig.trustPhone)),
       (Icons.mail_outline, t.emailLabel, AppConfig.email),
     ];
 
@@ -854,14 +943,15 @@ class _ContactBody extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         // ── Sputnik lokatsiya paneli (info_kiosk'dan moslashtirildi) ──
-        FadeSlideIn(child: _LocationPanel(address: AppConfig.address)),
+        FadeSlideIn(child: _LocationPanel(address: address)),
         const SizedBox(height: 14),
         ...rows.indexed.map((e) {
           final (i, r) = e;
           final (icon, label, value) = r;
-          return FadeSlideIn(
-            delay: Duration(milliseconds: 60 * i),
-            child: Padding(
+          return _staggered(
+            i,
+            stepMs: 60,
+            Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 child: Padding(
@@ -912,8 +1002,11 @@ class _ContactBody extends StatelessWidget {
                 Icon(Icons.schedule_outlined, color: scheme.primary, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('${t.workHoursLabel}: ${InfoData.workRows[Lang.uz]![0][1]}',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    '${t.workHoursLabel}: '
+                    '${pick(cfg?.workHours[lang], InfoData.workRows[Lang.uz]![0][1])}',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ],
             ),

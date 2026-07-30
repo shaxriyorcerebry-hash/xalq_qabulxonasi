@@ -92,57 +92,67 @@ class Tilt3D extends StatefulWidget {
   State<Tilt3D> createState() => _Tilt3DState();
 }
 
-class _Tilt3DState extends State<Tilt3D> {
-  Offset _tilt = Offset.zero; // x → rotateY, y → rotateX
-  double _scale = 1;
+class _Tilt3DState extends State<Tilt3D> with SingleTickerProviderStateMixin {
+  /// Bitta kontroller ikkala qiymatni (egilish + kichrayish) boshqaradi —
+  /// ilgari ikkita ichma-ich `TweenAnimationBuilder` va `LayoutBuilder` bor
+  /// edi; uzun ro'yxatlarda (har karta uchun bittadan) bu sezilarli
+  /// layout xarajati berardi.
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 170),
+  );
 
-  void _update(Offset local, Size size) {
+  Offset _tilt = Offset.zero; // x → rotateY, y → rotateX
+
+  /// O'lchamni `LayoutBuilder`siz olamiz — bosilgan paytda `context.size`
+  /// allaqachon ma'lum, shuning uchun qo'shimcha layout bosqichi kerak emas.
+  Size get _size => context.size ?? const Size(200, 100);
+
+  void _update(Offset local) {
+    final size = _size;
+    if (size.width == 0 || size.height == 0) return;
     // Markazdan chetlanish −1..1 oraliqda
     final dx = (local.dx / size.width) * 2 - 1;
     final dy = (local.dy / size.height) * 2 - 1;
-    setState(() {
-      _tilt = Offset(dx.clamp(-1, 1) * widget.maxTilt, -dy.clamp(-1, 1) * widget.maxTilt);
-      _scale = widget.pressedScale;
-    });
+    _tilt = Offset(dx.clamp(-1, 1) * widget.maxTilt, -dy.clamp(-1, 1) * widget.maxTilt);
+    _c.forward();
   }
 
-  void _reset() => setState(() {
-        _tilt = Offset.zero;
-        _scale = 1;
-      });
+  void _reset() => _c.reverse();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        final size = Size(box.maxWidth, box.maxHeight == double.infinity ? 100 : box.maxHeight);
-        return Listener(
-          onPointerDown: (e) => _update(e.localPosition, size),
-          onPointerMove: (e) => _update(e.localPosition, size),
-          onPointerUp: (_) => _reset(),
-          onPointerCancel: (_) => _reset(),
-          child: TweenAnimationBuilder<Offset>(
-            tween: Tween(end: _tilt),
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            builder: (context, tilt, child) => TweenAnimationBuilder<double>(
-              tween: Tween(end: _scale),
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOut,
-              builder: (context, scale, child) {
-                final m = Matrix4.identity()
-                  ..setEntry(3, 2, 0.0014)
-                  ..rotateY(tilt.dx)
-                  ..rotateX(tilt.dy)
-                  ..scaleByDouble(scale, scale, 1.0, 1.0);
-                return Transform(transform: m, alignment: Alignment.center, child: child);
-              },
-              child: child,
-            ),
-            child: widget.child,
-          ),
-        );
-      },
+    return Listener(
+      onPointerDown: (e) => _update(e.localPosition),
+      onPointerMove: (e) => _update(e.localPosition),
+      onPointerUp: (_) => _reset(),
+      onPointerCancel: (_) => _reset(),
+      child: AnimatedBuilder(
+        animation: _c,
+        // `child` qayta qurilmaydi — faqat transform qatlami yangilanadi.
+        child: widget.child,
+        builder: (context, child) {
+          final v = Curves.easeOut.transform(_c.value);
+          final scale = 1 - (1 - widget.pressedScale) * v;
+          final m = Matrix4.identity()
+            ..setEntry(3, 2, 0.0014)
+            ..rotateY(_tilt.dx * v)
+            ..rotateX(_tilt.dy * v)
+            ..scaleByDouble(scale, scale, 1.0, 1.0);
+          // ⚠️ `Transform` **doim** qaytariladi (tinch holatda ham — birlik
+          // matritsa bilan). Ilgari `v == 0` da child to'g'ridan-to'g'ri
+          // qaytarilardi: widget daraxti strukturasi o'zgarib, ichkaridagi
+          // `InkWell` ning gesture recognizer'i qayta yaratilardi va
+          // **birinchi bosish yo'qolardi** (kartaga ikki marta bosish kerak edi).
+          return Transform(transform: m, alignment: Alignment.center, child: child);
+        },
+      ),
     );
   }
 }
@@ -284,6 +294,142 @@ class FlipIn3D extends StatelessWidget {
         );
       },
       child: child,
+    );
+  }
+}
+
+// ── Rang yordamchilari ──────────────────────────────────────────────
+/// Rangni yorqinlashtirish (HSL lightness bo'yicha).
+Color lightenColor(Color c, [double amount = 0.14]) {
+  final hsl = HSLColor.fromColor(c);
+  return hsl.withLightness((hsl.lightness + amount).clamp(0.0, 1.0)).toColor();
+}
+
+/// Rangni to'qlashtirish.
+Color darkenColor(Color c, [double amount = 0.14]) {
+  final hsl = HSLColor.fromColor(c);
+  return hsl.withLightness((hsl.lightness - amount).clamp(0.0, 1.0)).toColor();
+}
+
+// ── 3D ikonka bloki ─────────────────────────────────────────────────
+/// Hajmli ("3D render" uslubidagi) ikonka: yumshoq **pastel** fon ustida
+/// ko'p qatlamli ikonka — pastda to'q "asos" qatlami chuqurlik beradi,
+/// ustida asosiy shakl, eng ustida yengil yorug'lik. Ostida yumshoq
+/// tashlama soya.
+///
+/// Assetsiz ishlaydi (Material ikonkalari + qatlamlar), shuning uchun
+/// istalgan rang va o'lchamda bir xil ko'rinadi.
+///
+/// ⚡ Ishlash: `blur` ishlatilmaydi — faqat `BoxShadow` va qatlamlar,
+/// shuning uchun o'rta tabaqa qurilmalarda ham arzon.
+class Icon3D extends StatelessWidget {
+  final IconData icon;
+
+  /// Asosiy rang — fon, qatlamlar va soya shundan hosil qilinadi.
+  final Color color;
+
+  /// Konteyner o'lchami (kvadrat).
+  final double size;
+
+  /// Sekin suzish (float) animatsiyasi kerakmi.
+  final bool float;
+
+  const Icon3D({
+    super.key,
+    required this.icon,
+    required this.color,
+    this.size = 52,
+    this.float = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.30);
+    // Ikonka konteynerning katta qismini egallaydi — uzoqdan ham aniq ko'rinadi.
+    final glyph = size * 0.60;
+
+    final box = SizedBox(
+      width: size,
+      height: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          // Fon — **to'liq** aksent rangda (och emas): karta ichida yorqin
+          // rangli blok bo'lib ajralib turadi.
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [lightenColor(color, 0.10), color, darkenColor(color, 0.10)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.34),
+              blurRadius: size * 0.26,
+              offset: Offset(0, size * 0.12),
+            ),
+          ],
+        ),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Yuqoridan tushayotgan yorug'lik — hajm hissi.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: radius,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.center,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.22),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Ikonka ostidagi mikro-soya — shakl fondan "ko'tarilgandek".
+            Transform.translate(
+              offset: Offset(0, glyph * 0.045),
+              child: Icon(icon, size: glyph, color: darkenColor(color, 0.26).withValues(alpha: 0.55)),
+            ),
+            Icon(icon, size: glyph, color: Colors.white),
+          ],
+        ),
+      ),
+    );
+
+    if (!float) return box;
+    return Floating(amplitude: 3, period: const Duration(seconds: 4), child: box);
+  }
+}
+
+// ── Dekorativ shisha doira ──────────────────────────────────────────
+/// Hero banner fonidagi yarim shaffof "shisha" doira — chuqurlik beradi.
+class GlassCircle extends StatelessWidget {
+  final double size;
+  final double opacity;
+  const GlassCircle({super.key, required this.size, this.opacity = 0.10});
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: opacity * 1.6),
+              Colors.white.withValues(alpha: opacity * 0.3),
+            ],
+          ),
+          border: Border.all(color: Colors.white.withValues(alpha: opacity)),
+        ),
+      ),
     );
   }
 }
