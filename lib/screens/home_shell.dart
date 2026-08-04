@@ -105,7 +105,13 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
       // Tab almashganda yumshoq fade (holat saqlanadi)
-      body: FadeIndexedStack(index: _index, children: tabs),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const _MainTabsPattern(),
+          FadeIndexedStack(index: _index, children: tabs),
+        ],
+      ),
       bottomNavigationBar: _CreativeBottomBar(
         index: _index,
         onSelect: _goToTab,
@@ -116,6 +122,32 @@ class _HomeShellState extends State<HomeShell> {
           _NavItem(Icons.smart_toy_outlined, Icons.smart_toy, t.navAi),
         ],
       ),
+      ),
+    );
+  }
+}
+
+/// Bottom bar'dagi barcha ekranlar uchun umumiy dekorativ naqsh foni.
+/// Bitta layer ishlatilgani uchun tab almashganda rasm qayta yaratilmaydi.
+class _MainTabsPattern extends StatelessWidget {
+  const _MainTabsPattern();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: Opacity(
+            key: const ValueKey('main-tabs-pattern-opacity'),
+            opacity: 0.1,
+            child: Image.asset(
+              'naqsh',
+              key: const ValueKey('main-tabs-pattern'),
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+            ),
+          ),
+        ),
       ),
     );
   }

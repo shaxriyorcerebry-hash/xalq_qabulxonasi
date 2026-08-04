@@ -47,152 +47,243 @@ class _DrawerMenuState extends State<DrawerMenu> {
 
     // Bo'limlar: (ikonka, nom, ochiladigan ekran)
     final items = <(IconData, String, Widget)>[
-      if (!app.isGuest) (Icons.person_outline, t.profileTitle, const ProfileScreen()),
-      (Icons.travel_explore_outlined, t.drawerStatusCheck, const StatusCheckScreen()),
-      (Icons.help_outline, t.drawerFaq, const InfoPageScreen(page: InfoPage.faq)),
-      (Icons.place_outlined, t.drawerContact, const InfoPageScreen(page: InfoPage.contact)),
+      if (!app.isGuest)
+        (Icons.person_outline, t.profileTitle, const ProfileScreen()),
+      (
+        Icons.travel_explore_outlined,
+        t.drawerStatusCheck,
+        const StatusCheckScreen(),
+      ),
+      (
+        Icons.help_outline,
+        t.drawerFaq,
+        const InfoPageScreen(page: InfoPage.faq),
+      ),
+      (
+        Icons.place_outlined,
+        t.drawerContact,
+        const InfoPageScreen(page: InfoPage.contact),
+      ),
     ];
 
     return DecoratedBox(
-      // Bosh ekrandagi salom banneri bilan bir xil gradient.
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: AppGradients.brand,
+          colors: [AppColors.navyDeep, AppColors.blue],
         ),
       ),
-      child: SafeArea(
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Profil sarlavhasi — alohida **header** bloki: foni
-              // yorug'roq va pastida ajratgich, shuning uchun menyu
-              // bandlaridan aniq ajralib turadi.
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 20, 16, 20),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  border: Border(
-                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(2.5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1.5),
-                      ),
-                      child: ProfileAvatar(path: app.avatarPath, size: 50, name: app.userName, onDark: true),
-                    ),
-                    const SizedBox(width: 13),
-                    // Faqat ism — hujjat raqami maxfiy, u faqat profil ekranida ko'rinadi.
-                    Expanded(
-                      child: Text(
-                        app.userName ?? t.guestBtn,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                          height: 1.25,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Bo'limlar ──
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-                  children: [
-                    // Bandlar darhol ko'rinadi: drawer paneli o'zi surilib
-                    // ochiladi, ustiga yana bir kirish animatsiyasi qo'yilsa
-                    // bandlar birinchi ochilishda ko'rinmay qolardi.
-                    for (var i = 0; i < items.length; i++)
-                      _MenuTile(
-                        icon: items[i].$1,
-                        label: items[i].$2,
-                        selected: _selected == i,
-                        onTap: () {
-                          setState(() => _selected = i);
-                          _go(context, items[i].$3);
-                        },
-                      ),
-
-                    const SizedBox(height: 10),
-                    Divider(color: Colors.white.withValues(alpha: 0.18), height: 20),
-
-                    // ── Til ──
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
-                      child: Row(
-                        children: [
-                          Icon(Icons.language, size: 21, color: Colors.white.withValues(alpha: 0.85)),
-                          const SizedBox(width: 14),
-                          Text(
-                            t.language,
-                            style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: Colors.white),
-                          ),
-                          const Spacer(),
-                          const LanguageSwitch(compact: true, onDark: true),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: _DrawerBackdrop()),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                  child: Container(
+                    key: const ValueKey('drawer-profile-card'),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.18),
+                          Colors.white.withValues(alpha: 0.07),
                         ],
                       ),
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.16),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.navyDeep.withValues(alpha: 0.22),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
                     ),
-
-                    // ── Tungi rejim ──
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 2, 4, 2),
-                      child: Row(
-                        children: [
-                          Icon(
-                            app.isDark ? Icons.dark_mode : Icons.light_mode_outlined,
-                            size: 21,
-                            color: Colors.white.withValues(alpha: 0.85),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(
-                              t.darkMode,
-                              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: Colors.white),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.10),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.48),
+                              width: 1.5,
                             ),
                           ),
-                          Switch(
-                            value: app.isDark,
-                            onChanged: app.setDark,
-                            // To'q ko'k fonda ko'rinishi uchun oq uslub.
-                            activeThumbColor: Colors.white,
-                            activeTrackColor: Colors.white.withValues(alpha: 0.45),
-                            inactiveThumbColor: Colors.white.withValues(alpha: 0.85),
-                            inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
-                            trackOutlineColor: WidgetStatePropertyAll(Colors.white.withValues(alpha: 0.35)),
+                          child: ProfileAvatar(
+                            path: app.avatarPath,
+                            size: 50,
+                            name: app.userName,
+                            onDark: true,
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                app.userName ?? t.guestBtn,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 7),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.13),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.verified_user_outlined,
+                                      size: 12,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.86,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        app.isGuest ? t.guestBtn : t.citizen,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.white.withValues(
+                                            alpha: 0.88,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-
-              // ── Pastga mahkamlangan «Chiqish» ──
-              Divider(color: Colors.white.withValues(alpha: 0.18), height: 1),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-                child: _MenuTile(
-                  icon: Icons.power_settings_new_rounded,
-                  label: t.logout,
-                  danger: true,
-                  onTap: () => _confirmLogout(context),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                    children: [
+                      Container(
+                        key: const ValueKey('drawer-navigation-card'),
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.065),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < items.length; i++)
+                              _MenuTile(
+                                icon: items[i].$1,
+                                label: items[i].$2,
+                                selected: _selected == i,
+                                onTap: () {
+                                  setState(() => _selected = i);
+                                  _go(context, items[i].$3);
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        key: const ValueKey('drawer-settings-card'),
+                        padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.09),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.10),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            _ControlRow(
+                              icon: Icons.language_rounded,
+                              label: t.language,
+                              trailing: const LanguageSwitch(
+                                compact: true,
+                                onDark: true,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              child: Divider(
+                                height: 1,
+                                color: Colors.white.withValues(alpha: 0.10),
+                              ),
+                            ),
+                            _ControlRow(
+                              icon: app.isDark
+                                  ? Icons.dark_mode_rounded
+                                  : Icons.light_mode_rounded,
+                              label: t.darkMode,
+                              trailing: Switch(
+                                value: app.isDark,
+                                onChanged: app.setDark,
+                                activeThumbColor: AppColors.navy,
+                                activeTrackColor: Colors.white,
+                                inactiveThumbColor: Colors.white,
+                                inactiveTrackColor: Colors.white.withValues(
+                                  alpha: 0.18,
+                                ),
+                                trackOutlineColor: WidgetStatePropertyAll(
+                                  Colors.white.withValues(alpha: 0.22),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+                  child: _MenuTile(
+                    key: const ValueKey('drawer-logout'),
+                    icon: Icons.logout_rounded,
+                    label: t.logout,
+                    danger: true,
+                    onTap: () => _confirmLogout(context),
+                  ),
+                ),
+              ],
+            ),
           ),
+        ],
       ),
     );
   }
@@ -206,7 +297,10 @@ class _DrawerMenuState extends State<DrawerMenu> {
         title: Text(t.logout),
         content: Text(t.logoutConfirm),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(t.cancel),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.pop(ctx, true),
@@ -233,6 +327,7 @@ class _MenuTile extends StatelessWidget {
   final VoidCallback onTap;
 
   const _MenuTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.onTap,
@@ -243,44 +338,171 @@ class _MenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = selected && !danger;
-    // Chiqish — och qizil; qolganlari oq (to'q ko'k fonda).
-    final color = danger ? const Color(0xFFFF9E9E) : Colors.white;
+    final color = danger ? const Color(0xFFFFB7B7) : Colors.white;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             decoration: BoxDecoration(
-              color: active ? Colors.white.withValues(alpha: 0.16) : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
+              color: danger
+                  ? const Color(0xFFFF6B6B).withValues(alpha: 0.10)
+                  : active
+                  ? Colors.white.withValues(alpha: 0.16)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 21, color: color.withValues(alpha: active || danger ? 1 : 0.85)),
-                const SizedBox(width: 14),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? Colors.white
+                        : color.withValues(alpha: danger ? 0.10 : 0.09),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 19,
+                    color: active
+                        ? AppColors.navy
+                        : color.withValues(alpha: danger ? 1 : 0.88),
+                  ),
+                ),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 14,
                       fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                      color: color.withValues(alpha: active || danger ? 1 : 0.9),
+                      color: color.withValues(
+                        alpha: active || danger ? 1 : 0.9,
+                      ),
                     ),
                   ),
                 ),
+                if (!danger)
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: Colors.white.withValues(alpha: 0.34),
+                  ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ControlRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Widget trailing;
+
+  const _ControlRow({
+    required this.icon,
+    required this.label,
+    required this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: Colors.white.withValues(alpha: 0.90),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.92),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          trailing,
+        ],
+      ),
+    );
+  }
+}
+
+class _DrawerBackdrop extends StatelessWidget {
+  const _DrawerBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          Positioned(
+            top: -70,
+            right: -85,
+            child: Container(
+              width: 220,
+              height: 220,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.045),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 100,
+            left: -110,
+            child: Transform.rotate(
+              angle: -0.24,
+              child: Container(
+                width: 310,
+                height: 110,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(60),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.055),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

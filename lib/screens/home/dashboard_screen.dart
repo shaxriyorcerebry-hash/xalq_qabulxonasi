@@ -30,9 +30,11 @@ class DashboardScreen extends StatelessWidget {
     // boshqacha bo'lingan: `jadval` bitta, bizda «Shaxsiy» va «Sayyor»
     // alohida). Bo'limlar **ichidagi kontent** esa serverdan olinadi.
     final sections = InfoData.sections;
+    final bottomClearance = 104.0 + MediaQuery.viewPaddingOf(context).bottom;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      key: const ValueKey('dashboard-scroll'),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomClearance),
       children: [
         // ── Salom banneri — jonli gradient + shisha doiralar + avatar ──
         Enter3D(
@@ -56,8 +58,16 @@ class DashboardScreen extends StatelessWidget {
                   children: [
                     // Ikkita vazmin shisha doira — chuqurlik beradi, e'tibor
                     // tortmaydi (rasmiy ko'rinish).
-                    const Positioned(top: -34, right: -26, child: GlassCircle(size: 130)),
-                    const Positioned(bottom: -46, left: -20, child: GlassCircle(size: 110, opacity: 0.06)),
+                    const Positioned(
+                      top: -34,
+                      right: -26,
+                      child: GlassCircle(size: 130),
+                    ),
+                    const Positioned(
+                      bottom: -46,
+                      left: -20,
+                      child: GlassCircle(size: 110, opacity: 0.06),
+                    ),
                     Padding(
                       padding: const EdgeInsets.all(22),
                       child: Row(
@@ -66,22 +76,43 @@ class DashboardScreen extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('${t.hello},',
-                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 14)),
+                                Text(
+                                  '${t.hello},',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontSize: 14,
+                                  ),
+                                ),
                                 const SizedBox(height: 3),
                                 Text(
                                   app.userName ?? (app.passport ?? t.citizen),
-                                  style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: 0.1),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.1,
+                                  ),
                                 ),
                                 const SizedBox(height: 5),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
-                                  child: Text(AppConfig.orgShort,
-                                      style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 12, fontWeight: FontWeight.w600)),
+                                  child: Text(
+                                    AppConfig.orgShort,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.92,
+                                      ),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -92,32 +123,48 @@ class DashboardScreen extends StatelessWidget {
                           // bo'lgani uchun bosh ekran hech qachon "tinch"
                           // holatga o'tmasdi.
                           GestureDetector(
-                              onTap: app.isGuest
-                                  ? null
-                                  : () => Navigator.of(context)
-                                      .push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.4), width: 1.5),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.18),
-                                      blurRadius: 14,
-                                      offset: const Offset(0, 6),
+                            onTap: app.isGuest
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const ProfileScreen(),
                                     ),
-                                  ],
+                                  ),
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.4),
+                                  width: 1.5,
                                 ),
-                                child: app.avatarPath != null
-                                    ? ProfileAvatar(path: app.avatarPath, size: 52, name: app.userName)
-                                    : CircleAvatar(
-                                        radius: 26,
-                                        backgroundColor: Colors.white.withValues(alpha: 0.18),
-                                        child: const Icon(Icons.person, color: Colors.white, size: 30),
-                                      ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.18),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
                               ),
+                              child: app.avatarPath != null
+                                  ? ProfileAvatar(
+                                      path: app.avatarPath,
+                                      size: 52,
+                                      name: app.userName,
+                                    )
+                                  : CircleAvatar(
+                                      radius: 26,
+                                      backgroundColor: Colors.white.withValues(
+                                        alpha: 0.18,
+                                      ),
+                                      child: const Icon(
+                                        Icons.person,
+                                        color: Colors.white,
+                                        size: 30,
+                                      ),
+                                    ),
                             ),
+                          ),
                         ],
                       ),
                     ),
@@ -127,7 +174,7 @@ class DashboardScreen extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
 
         // ── Faol talon mini-kartasi ──
         if (ticket != null) ...[
@@ -138,21 +185,22 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 20),
         ],
 
-        // ── Tezkor amallar (bottom bar'da yo'q bo'lganlar) ──
-        FadeSlideIn(
-          delay: const Duration(milliseconds: 140),
-          child: SectionLabel(t.quickActions, icon: Icons.bolt),
-        ),
+        // ── Bottom bar'da yo'q bo'lgan ikki asosiy amal ──
         Row(
           children: [
             Expanded(
               child: FadeSlideIn(
                 delay: const Duration(milliseconds: 200),
                 child: _ActionTile(
-                  icon: Icons.description_rounded,
-                  color: AppColors.navy,
+                  key: const ValueKey('dashboard-action-murojaatlarim'),
+                  icon: Icons.folder_copy_rounded,
+                  color: const Color(0xFF00A96B),
                   label: t.navMurojaat,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MurojaatListScreen(asPage: true))),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const MurojaatListScreen(asPage: true),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -161,12 +209,13 @@ class DashboardScreen extends StatelessWidget {
               child: FadeSlideIn(
                 delay: const Duration(milliseconds: 270),
                 child: _ActionTile(
-                  // Ikkinchi karta boshqa aksentda — ikkalasi bir xil ko'k
-                  // bo'lsa kartalar bir-biridan ajralmasdi.
+                  key: const ValueKey('dashboard-action-ariza'),
                   icon: Icons.edit_note_rounded,
-                  color: AppColors.teal,
+                  color: const Color(0xFF5B3DF5),
                   label: t.arizaTitle,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ArizaScreen())),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const ArizaScreen()),
+                  ),
                 ),
               ),
             ),
@@ -183,10 +232,12 @@ class DashboardScreen extends StatelessWidget {
             delay: Duration(milliseconds: 390 + i * 60),
             begin: const Offset(0, 14),
             child: _InfoRow(
+              key: ValueKey('dashboard-info-${s.id}'),
               icon: s.icon,
               title: s.title[lang] ?? '',
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => _infoDestination(s.id))),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => _infoDestination(s.id))),
             ),
           );
         }),
@@ -195,49 +246,89 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// Ma'lumot bo'limining bitta qatori — neytral ikonka bloki · sarlavha · o'q.
-/// Karta va chegara yo'q — qatorlarni faqat bo'shliq ajratadi.
+/// Ma'lumot bo'limining bitta qatori — yengil ko'k fonli alohida karta.
+/// Barcha kartalar salom bannerining brend ko'k ranglari bilan uyg'unlashadi.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final VoidCallback onTap;
 
-  const _InfoRow({required this.icon, required this.title, required this.onTap});
+  const _InfoRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    const cardColor = Colors.white;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 66),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 10,
                 ),
-                child: Icon(icon, size: 23, color: scheme.primary),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppColors.blue.withValues(alpha: 0.07),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(icon, size: 21, color: scheme.primary),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.navy,
+                          fontSize: 15,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 21,
+                      color: AppColors.navy.withValues(alpha: 0.42),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Icon(Icons.chevron_right, size: 22, color: scheme.onSurface.withValues(alpha: 0.35)),
-            ],
+            ),
           ),
         ),
       ),
@@ -255,7 +346,9 @@ Widget _infoDestination(String id) {
     case 'sayyor':
       return const SayyorQabulScreen();
     default:
-      return InfoPageScreen(page: InfoPage.values.firstWhere((p) => p.name == id));
+      return InfoPageScreen(
+        page: InfoPage.values.firstWhere((p) => p.name == id),
+      );
   }
 }
 
@@ -306,20 +399,44 @@ class _ActiveTicketCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.activeTicketTitle,
-                        style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6))),
+                    Text(
+                      t.activeTicketTitle,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Text(ticket.number, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                        Text(
+                          ticket.number,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                         const SizedBox(width: 10),
-                        Flexible(child: Text(meta.label, style: TextStyle(fontSize: 12.5, color: meta.color, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+                        Flexible(
+                          child: Text(
+                            meta.label,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: meta.color,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ],
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: scheme.onSurface.withValues(alpha: 0.4)),
+              Icon(
+                Icons.chevron_right,
+                color: scheme.onSurface.withValues(alpha: 0.4),
+              ),
             ],
           ),
         ),
@@ -333,43 +450,105 @@ class _ActionTile extends StatelessWidget {
   final Color color;
   final String label;
   final VoidCallback onTap;
-  const _ActionTile({required this.icon, required this.color, required this.label, required this.onTap});
+  const _ActionTile({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final deep = Color.lerp(color, Colors.black, 0.12)!;
     return Tilt3D(
-      child: Container(
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.12),
-              blurRadius: 16,
-              offset: const Offset(0, 7),
-            ),
-          ],
-        ),
+      maxTilt: 0.035,
+      child: SizedBox(
+        height: 126,
         child: Material(
           color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(22),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-              child: Column(
-                children: [
-                  Icon3D(icon: icon, color: color, size: 64),
-                  const SizedBox(height: 12),
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.2),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [color, deep],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withValues(alpha: 0.24),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Semantics(
+                button: true,
+                label: label,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(
+                      right: -24,
+                      top: -18,
+                      bottom: -18,
+                      width: 112,
+                      child: Transform.rotate(
+                        angle: -0.04,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.13),
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 51,
+                      top: 17,
+                      child: Container(
+                        width: 24,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 10,
+                      bottom: 14,
+                      child: Icon(
+                        icon,
+                        size: 68,
+                        color: Colors.white.withValues(alpha: 0.34),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 64, 16),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          label,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            height: 1.18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

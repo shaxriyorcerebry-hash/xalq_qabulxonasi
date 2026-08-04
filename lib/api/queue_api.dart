@@ -1,16 +1,24 @@
+import 'package:dio/dio.dart';
+
 import 'api_client.dart';
 import '../models/models.dart';
 
 /// Navbat API — GET /kiosk/reception-points, /kiosk/directions,
 /// POST /kiosk/tickets, GET /kiosk/tickets/{qr}.
 class QueueApi {
+  QueueApi({Dio? dio}) : _dio = dio ?? ApiClient.instance.dio;
+
   final _client = ApiClient.instance;
+  final Dio _dio;
+
+  /// Backend `citizen_name` uchun belgilagan maksimal uzunlik.
+  static const int maxCitizenNameLength = 120;
 
   /// `GET /kiosk/reception-points` — «kim oldiga» (1-qadam):
   /// Prezident Xalq qabulxonasi (101) / Hokim qabuli (102).
   Future<List<ReceptionPoint>> getReceptionPoints() async {
     try {
-      final res = await _client.dio.get('/kiosk/reception-points');
+      final res = await _dio.get('/kiosk/reception-points');
       if (res.statusCode == 200 && res.data is List) {
         return (res.data as List)
             .map((e) => ReceptionPoint.fromJson((e as Map).cast<String, dynamic>()))
@@ -25,7 +33,7 @@ class QueueApi {
 
   Future<List<Direction>> getDirections() async {
     try {
-      final res = await _client.dio.get('/kiosk/directions');
+      final res = await _dio.get('/kiosk/directions');
       if (res.statusCode == 200 && res.data is List) {
         final list = (res.data as List)
             .map((e) => Direction.fromJson(e as Map<String, dynamic>))
@@ -45,13 +53,28 @@ class QueueApi {
     int? issueId,
     required String apiLang,
     required String directionName,
+    String? passportSeries,
+    String? citizenName,
   }) async {
+    final normalizedPassport = passportSeries?.trim().toUpperCase();
+    final normalizedName = citizenName?.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (normalizedName != null && normalizedName.length > maxCitizenNameLength) {
+      throw const ApiException(
+        'F.I.Sh 120 belgidan oshmasligi kerak',
+        statusCode: 422,
+      );
+    }
+
     try {
-      final res = await _client.dio.post('/kiosk/tickets', data: {
+      final res = await _dio.post('/kiosk/tickets', data: {
         'reception_point_id': ?receptionPointId,
         'direction_id': direction.id,
         'issue_id': ?issueId,
         'language': apiLang,
+        if (normalizedPassport != null && normalizedPassport.isNotEmpty)
+          'passport_series': normalizedPassport,
+        if (normalizedName != null && normalizedName.isNotEmpty)
+          'citizen_name': normalizedName,
       });
       if ((res.statusCode == 200 || res.statusCode == 201) && res.data is Map) {
         return Ticket.fromCreate(res.data as Map<String, dynamic>, directionName: directionName);
@@ -69,7 +92,7 @@ class QueueApi {
   /// manzili bo'yicha ajratilgan yangi format) — undagi ro'yxatlar birlashtiriladi.
   Future<List<QueueEntry>> getMonitorQueue() async {
     try {
-      final res = await _client.dio.get('/monitor/queue');
+      final res = await _dio.get('/monitor/queue');
       if (res.statusCode != 200 || res.data is! Map) {
         throw ApiException('Navbat holati olinmadi', statusCode: res.statusCode);
       }
@@ -79,7 +102,9 @@ class QueueApi {
       void addAll(dynamic list, {required bool calling}) {
         if (list is! List) return;
         for (final e in list) {
-          if (e is Map) out.add(QueueEntry.fromJson(e.cast<String, dynamic>(), calling: calling));
+          if (e is Map) {
+            out.add(QueueEntry.fromJson(e.cast<String, dynamic>(), calling: calling));
+          }
         }
       }
 
@@ -105,7 +130,7 @@ class QueueApi {
     final token = ticket.qrToken;
     if (token == null) throw const ApiException('qr_token yo\'q');
     try {
-      final res = await _client.dio.get('/kiosk/tickets/$token');
+      final res = await _dio.get('/kiosk/tickets/$token');
       if (res.statusCode == 200 && res.data is Map) {
         return ticket.withStatus(res.data as Map<String, dynamic>);
       }

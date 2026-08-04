@@ -210,7 +210,8 @@ class Tr {
   String get navQueueStatus => _p(const ['Navbat holati', 'Статус очереди', 'Queue status']);
   String get navAi => _p(const ['AI suhbat', 'AI чат', 'AI chat']);
   String get navHome => _p(const ['Asosiy', 'Главная', 'Home']);
-  String get navMurojaat => _p(const ['Murojaatlarim', 'Обращения', 'My appeals']);
+  String get navMurojaat =>
+      _p(const ['Arizalarni ko‘rish', 'Посмотреть заявления', 'View applications']);
 
   // ── Drawer ──────────────────────────────────────────────────────
   String get menu => _p(const ['Menyu', 'Меню', 'Menu']);
@@ -646,7 +647,7 @@ class Tr {
 
   // ── AI qo'shimcha ───────────────────────────────────────────────
   String get aiSources => _p(const ['Manbalar', 'Источники', 'Sources']);
-  String get aiRouteBtn => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
+  String get aiRouteBtn => _p(const ['Ariza yuborish', 'Отправить заявление', 'Submit an appeal']);
   String get aiRouteHint => _p(const [
         'Bu masala mas\'ul xodimga yo\'naltiriladi',
         'Этот вопрос будет направлен ответственному',
@@ -738,7 +739,7 @@ class Tr {
       ]);
 
   // ── Ariza ───────────────────────────────────────────────────────
-  String get arizaTitle => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
+  String get arizaTitle => _p(const ['Ariza yuborish', 'Отправить заявление', 'Submit an appeal']);
   String get arizaSubtitle => _p(const [
         'Ma\'lumotlaringizni to\'ldiring — mas\'ul xodim ko\'radi',
         'Заполните данные — их увидит ответственный',
@@ -752,10 +753,10 @@ class Tr {
   String get fillRequired => _p(const ['Ism va familiyani to\'ldiring', 'Заполните имя и фамилию', 'Fill in first and last name']);
   String get arizaSuccess => _p(const [
         'Arizangiz qabul qilindi. Navbatingizda mas\'ul ko\'radi.',
-        'Ваше обращение принято. Ответственный увидит его в вашу очередь.',
+        'Ваше заявление принято. Ответственный сотрудник рассмотрит его в порядке очереди.',
         'Your appeal was received. The officer will see it at your turn.',
       ]);
-  String get drawerAriza => _p(const ['Ariza yuborish', 'Отправить обращение', 'Submit an appeal']);
+  String get drawerAriza => _p(const ['Ariza yuborish', 'Отправить заявление', 'Submit an appeal']);
 
   // ── Ariza — TZ §10 oqimi ────────────────────────────────────────
   String get selectCategory => _p(const ['Kategoriyani tanlang', 'Выберите категорию', 'Select a category']);

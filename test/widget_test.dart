@@ -34,6 +34,12 @@ void main() {
     // Avval splash ko'rinadi. Medal matni (`XALQ`/`QABULXONASI`) `CustomPainter`
     // bilan chiziladi — `Text` widget emas, shuning uchun tur bo'yicha tekshiramiz.
     expect(find.byType(SplashScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('splash-background-image')), findsOneWidget);
+    expect(find.byKey(const ValueKey('splash-blue-overlay')), findsOneWidget);
+    expect(
+      tester.widget<Opacity>(find.byKey(const ValueKey('splash-background-image-opacity'))).opacity,
+      0.5,
+    );
 
     // Splash tugashini kutamiz (repeat animatsiyalar borligi uchun
     // pumpAndSettle emas, fikslangan pump'lar bilan).
@@ -64,7 +70,12 @@ void main() {
     expect(find.text('Navbat olish'), findsWidgets);
     expect(find.text('Navbat holati'), findsWidgets);
     expect(find.text('AI suhbat'), findsWidgets);
-    // Dashboard'da "Tezkor amallar" bo'limi ko'rinadi.
-    expect(find.text('Tezkor amallar'), findsOneWidget);
+    expect(find.byKey(const ValueKey('main-tabs-pattern')), findsOneWidget);
+    expect(
+      tester.widget<Opacity>(find.byKey(const ValueKey('main-tabs-pattern-opacity'))).opacity,
+      0.1,
+    );
+    // Dashboard'dagi amallar sarlavhasiz, bevosita kartalar bilan boshlanadi.
+    expect(find.text('Tezkor amallar'), findsNothing);
   });
 }

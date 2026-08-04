@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../api/api_client.dart';
 import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
 import '../../core/content_store.dart';
@@ -26,14 +27,17 @@ import '../../widgets/picker_sheet.dart';
 /// Ekranda uzun ro'yxatlar yoyilmaydi — faqat uchta ixcham tanlov kartasi,
 /// shuning uchun dizayn siqilmaydi va istalgan qadamni qayta ochish oson.
 class QueueGetScreen extends StatefulWidget {
-  const QueueGetScreen({super.key});
+  const QueueGetScreen({super.key, this.api});
+
+  /// Testlarda request parametrlarini tekshirish uchun API almashtirilishi mumkin.
+  final QueueApi? api;
 
   @override
   State<QueueGetScreen> createState() => _QueueGetScreenState();
 }
 
 class _QueueGetScreenState extends State<QueueGetScreen> {
-  final _api = QueueApi();
+  late final QueueApi _api;
 
   List<ReceptionPoint> _points = const [];
   List<Direction> _directions = const [];
@@ -51,6 +55,7 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
   @override
   void initState() {
     super.initState();
+    _api = widget.api ?? QueueApi();
     _load();
   }
 
@@ -118,7 +123,9 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
     final dir = _direction;
     if (dir == null) return null;
     if (_issue == -1) return context.read<AppState>().t.otherIssue;
-    if (_issue != null && _issue! >= 0) return dir.issues[_issue!].name(context.read<AppState>().lang);
+    if (_issue != null && _issue! >= 0) {
+      return dir.issues[_issue!].name(context.read<AppState>().lang);
+    }
     return null;
   }
 
@@ -229,9 +236,23 @@ class _QueueGetScreenState extends State<QueueGetScreen> {
         issueId: issueId,
         apiLang: app.apiLang,
         directionName: dir.name(app.lang),
+        passportSeries: app.passport,
+        citizenName: app.userName,
       );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.isNetwork ? app.t.networkError : e.message)),
+      );
+      return;
     } catch (_) {
-      ticket = AppData.demoTicket(dir, app.lang); // tarmoqsiz zaxira
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(app.t.networkError)),
+      );
+      return;
     }
     if (!mounted) return;
     setState(() => _submitting = false);

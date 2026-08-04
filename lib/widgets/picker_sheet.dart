@@ -34,7 +34,12 @@ class PickerSheet<T> extends StatelessWidget {
   final String? subtitle;
   final List<PickerItem<T>> items;
 
-  const PickerSheet({super.key, required this.title, required this.items, this.subtitle});
+  const PickerSheet({
+    super.key,
+    required this.title,
+    required this.items,
+    this.subtitle,
+  });
 
   static Future<T?> show<T>(
     BuildContext context, {
@@ -46,7 +51,8 @@ class PickerSheet<T> extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => PickerSheet<T>(title: title, subtitle: subtitle, items: items),
+      builder: (_) =>
+          PickerSheet<T>(title: title, subtitle: subtitle, items: items),
     );
   }
 
@@ -54,7 +60,9 @@ class PickerSheet<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.78),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.78,
+      ),
       decoration: BoxDecoration(
         color: scheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -67,7 +75,10 @@ class PickerSheet<T> extends StatelessWidget {
           Container(
             width: 40,
             height: 4,
-            decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(
+              color: scheme.outlineVariant,
+              borderRadius: BorderRadius.circular(2),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
@@ -76,13 +87,23 @@ class PickerSheet<T> extends StatelessWidget {
               children: [
                 SizedBox(
                   width: double.infinity,
-                  child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 3),
                   Text(
                     subtitle!,
-                    style: TextStyle(fontSize: 13, height: 1.35, color: scheme.onSurface.withValues(alpha: 0.6)),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: scheme.onSurface.withValues(alpha: 0.6),
+                    ),
                   ),
                 ],
               ],
@@ -126,7 +147,9 @@ class PickerSheet<T> extends StatelessWidget {
                   height: 42,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: item.selected ? 0.18 : 0.09),
+                    color: scheme.primary.withValues(
+                      alpha: item.selected ? 0.18 : 0.09,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(item.icon, size: 21, color: scheme.primary),
@@ -141,14 +164,19 @@ class PickerSheet<T> extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14.5,
                           height: 1.25,
-                          fontWeight: item.selected ? FontWeight.w700 : FontWeight.w600,
+                          fontWeight: item.selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                         ),
                       ),
                       if (item.subtitle != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           item.subtitle!,
-                          style: TextStyle(fontSize: 12, color: scheme.onSurface.withValues(alpha: 0.6)),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurface.withValues(alpha: 0.6),
+                          ),
                         ),
                       ],
                     ],
@@ -157,14 +185,21 @@ class PickerSheet<T> extends StatelessWidget {
                 if (item.trailing != null) ...[
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: scheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       item.trailing!,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: scheme.primary),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -211,98 +246,137 @@ class StepCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final done = value != null;
 
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: Pressable(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: enabled ? onTap : null,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.all(17),
-              decoration: BoxDecoration(
-                // Chegarasiz: tanlanmagan — yumshoq to'ldirish, tanlangan —
-                // urg'u rangi. Zamonaviy, tinch ko'rinish.
-                color: done
-                    ? scheme.primary.withValues(alpha: 0.09)
-                    : scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Row(
-                children: [
-                  // Qadam raqami → bajarilgach belgiga aylanadi.
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 240),
-                    switchInCurve: Curves.easeOutBack,
-                    transitionBuilder: (child, anim) =>
-                        ScaleTransition(scale: anim, child: child),
-                    child: Container(
-                      key: ValueKey(done),
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: done ? scheme.primary : scheme.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: done
-                          ? const Icon(Icons.check_rounded, color: Colors.white, size: 22)
-                          : Text(
-                              '$step',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: scheme.primary),
-                            ),
+    return Pressable(
+      pressedScale: enabled ? 0.97 : 1,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: enabled ? onTap : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              // Chegarasiz: tanlanmagan — yumshoq to'ldirish, tanlangan —
+              // urg'u rangi. Zamonaviy, tinch ko'rinish.
+              color: done
+                  ? Color.alphaBlend(
+                      scheme.primary.withValues(alpha: 0.09),
+                      scheme.surface,
+                    )
+                  : scheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0E3A6B).withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                // Qadam raqami → bajarilgach belgiga aylanadi.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutBack,
+                  transitionBuilder: (child, anim) =>
+                      ScaleTransition(scale: anim, child: child),
+                  child: Container(
+                    key: ValueKey(done),
+                    width: 44,
+                    height: 44,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: done
+                          ? scheme.primary
+                          : scheme.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(icon, size: 13, color: scheme.onSurface.withValues(alpha: 0.5)),
-                            const SizedBox(width: 5),
-                            Text(
-                              label,
-                              style: TextStyle(fontSize: 11.5, color: scheme.onSurface.withValues(alpha: 0.6)),
+                    child: done
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          )
+                        : Text(
+                            '$step',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: scheme.primary,
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          value ?? hint,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            height: 1.25,
-                            fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-                            color: done ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.45),
                           ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            icon,
+                            size: 13,
+                            color: scheme.primary.withValues(alpha: 0.72),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: scheme.onSurface.withValues(alpha: 0.72),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        value ?? hint,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.25,
+                          fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                          color: done
+                              ? scheme.onSurface
+                              : scheme.onSurface.withValues(alpha: 0.72),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (badge != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      badge!,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
-                  if (badge != null) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: scheme.primary),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 4),
-                  Icon(Icons.chevron_right, color: scheme.onSurface.withValues(alpha: 0.35)),
                 ],
-              ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right,
+                  color: scheme.onSurface.withValues(
+                    alpha: enabled ? 0.52 : 0.30,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

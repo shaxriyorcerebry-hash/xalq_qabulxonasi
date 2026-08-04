@@ -14,8 +14,8 @@ import 'medal.dart';
 /// ko'tariladi. Yakunda [Medal] to'liq yig'ilgan holatda qoladi — bu ilovaning
 /// logotipi (login ekranida ham aynan shu ishlatiladi).
 ///
-/// Fon login ekrani bilan bir xil to'q ko'k gradient — splashdan login'ga
-/// o'tish uzluksiz ko'rinadi. Miltillash/yaltirash effektlari yo'q.
+/// Fonda Al-Buxoriy majmuasi rasmi, uning ustida login ekrani bilan bir xil
+/// to'q ko'k gradient parda bor. Miltillash/yaltirash effektlari yo'q.
 class SplashScreen extends StatefulWidget {
   final VoidCallback onDone;
   const SplashScreen({super.key, required this.onDone});
@@ -24,19 +24,26 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+class _SplashScreenState extends State<SplashScreen>
+    with TickerProviderStateMixin {
   /// Yig'ilish davomiyligi · yig'ilgach ushlab turish · login'ga uzatish.
   static const Duration _timeline = Duration(milliseconds: 3400);
   static const Duration _hold = Duration(milliseconds: 500);
   static const Duration _exitDuration = Duration(milliseconds: 520);
 
-  late final AnimationController _main = AnimationController(vsync: this, duration: _timeline);
+  late final AnimationController _main = AnimationController(
+    vsync: this,
+    duration: _timeline,
+  );
 
   /// Chiqish (uzatish) animatsiyasi — **alohida** kontroller.
   /// Ilgari u asosiy vaqt chizig'i ichida edi va uchishdan keyin `_hold`
   /// kutilardi → logo yuqorida **qotib** turardi. Endi: yig'iladi → ushlanadi
   /// → uchadi → **darhol** login ochiladi (bo'sh kutish yo'q).
-  late final AnimationController _exit = AnimationController(vsync: this, duration: _exitDuration);
+  late final AnimationController _exit = AnimationController(
+    vsync: this,
+    duration: _exitDuration,
+  );
 
   // ── Bosqichlar ────────────────────────────────────────────────────
   // Fon animatsiyasi yo'q — u native launch ekrani bilan bir xil rangda,
@@ -51,11 +58,19 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   /// Yig'ilgan logotip **login ekranidagi joyiga** uchadi: kichrayadi va
   /// yuqoriga suriladi. Tugashi bilan login pastdan ko'tariladi.
-  late final Animation<double> _handoff =
-      CurvedAnimation(parent: _exit, curve: Curves.easeInOutCubic);
+  late final Animation<double> _handoff = CurvedAnimation(
+    parent: _exit,
+    curve: Curves.easeInOutCubic,
+  );
 
-  Animation<double> _seg(double from, double to, [Curve curve = Curves.easeInOutCubic]) =>
-      CurvedAnimation(parent: _main, curve: Interval(from, to, curve: curve));
+  Animation<double> _seg(
+    double from,
+    double to, [
+    Curve curve = Curves.easeInOutCubic,
+  ]) => CurvedAnimation(
+    parent: _main,
+    curve: Interval(from, to, curve: curve),
+  );
 
   bool _started = false;
   bool _finished = false;
@@ -72,7 +87,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     // Accessibility: "harakatni kamaytirish" yoqilgan bo'lsa — animatsiyasiz,
     // to'g'ridan-to'g'ri yakuniy (to'liq yig'ilgan) holat.
-    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     if (reduceMotion) {
       _main.value = 1.0;
       _exit.value = 1.0;
@@ -111,7 +127,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     final app = context.watch<AppState>();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
       child: Scaffold(
         body: AnimatedBuilder(
           animation: Listenable.merge([_main, _exit]),
@@ -122,80 +140,100 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   }
 
   Widget _scene(AppState app) {
-    // Fon SOBIT va native launch ekrani rangi bilan bir xil (`launch_bg`
-    // = AppColors.navy) — ilova ochilganda oq/qora "miltillash" bo'lmaydi,
-    // animatsiya darhol boshlanadi.
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: AppGradients.splash,
+    // Fon SOBIT: native launch rangining ustida 50% Al-Buxoriy rasmi, uning
+    // ustida esa mavjud splash ranglaridagi yarim shaffof ko'k parda turadi.
+    // To'q asos rasm yuklanguncha oq/qora "miltillash"ni oldini oladi.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: AppColors.navyDeep),
+        Opacity(
+          key: const ValueKey('splash-background-image-opacity'),
+          opacity: 0.5,
+          child: Image.asset(
+            'assets/images/Al_Buxoriy.png',
+            key: const ValueKey('splash-background-image'),
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+          ),
         ),
-      ),
-      child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            // Yig'ilish paytidagi katta medal, ekran o'lchamiga moslashadi.
-            final d = (math.min(box.maxWidth, box.maxHeight) * 0.52).clamp(170.0, 260.0);
-            final h = _handoff.value;
+        const DecoratedBox(
+          key: ValueKey('splash-blue-overlay'),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x990E3A6B), Color(0xA60A2A50), Color(0xB3071A33)],
+            ),
+          ),
+        ),
+        SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Yig'ilish paytidagi katta medal, ekran o'lchamiga moslashadi.
+              final d = (math.min(box.maxWidth, box.maxHeight) * 0.52).clamp(
+                170.0,
+                260.0,
+              );
+              final h = _handoff.value;
 
-            // ── Uzatish (handoff) ───────────────────────────────────────
-            // Medal login ekranidagi **aynan o'sha** o'lcham va nuqtaga
-            // boradi. Ikkala ekran ham `Medal.loginTopFraction` dan
-            // foydalanadi, shuning uchun o'tishda logotip qimirlamaydi.
-            final medalSize = d + (Medal.loginSize - d) * h;
+              // ── Uzatish (handoff) ───────────────────────────────────────
+              // Medal login ekranidagi **aynan o'sha** o'lcham va nuqtaga
+              // boradi. Ikkala ekran ham `Medal.loginTopFraction` dan
+              // foydalanadi, shuning uchun o'tishda logotip qimirlamaydi.
+              final medalSize = d + (Medal.loginSize - d) * h;
 
-            // Boshlang'ich holat: medal yuqoridan ~22% da (matn uchun joy).
-            final topStart = box.maxHeight * 0.22;
-            final topEnd = box.maxHeight * Medal.loginTopFraction;
-            final top = topStart + (topEnd - topStart) * h;
+              // Boshlang'ich holat: medal yuqoridan ~22% da (matn uchun joy).
+              final topStart = box.maxHeight * 0.22;
+              final topEnd = box.maxHeight * Medal.loginTopFraction;
+              final top = topStart + (topEnd - topStart) * h;
 
-            return Stack(
-              children: [
-                Positioned(
-                  top: top,
-                  left: 0,
-                  right: 0,
-                  child: Column(
-                    children: [
-                      RepaintBoundary(
-                        child: Medal(
-                          size: medalSize,
-                          ring: _ring.value,
-                          ribbon: _ribbon.value,
-                          emblem: _emblem.value,
-                          banner: _banner.value,
-                          arc: _arc.value,
+              return Stack(
+                children: [
+                  Positioned(
+                    top: top,
+                    left: 0,
+                    right: 0,
+                    child: Column(
+                      children: [
+                        RepaintBoundary(
+                          child: Medal(
+                            size: medalSize,
+                            ring: _ring.value,
+                            ribbon: _ribbon.value,
+                            emblem: _emblem.value,
+                            banner: _banner.value,
+                            arc: _arc.value,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: d * 0.14),
-                      Opacity(
-                        // Uzatish boshlanganda tashkilot nomi so'nadi —
-                        // login ekranida o'z matni bor.
-                        opacity: (_settle.value * (1 - h)).clamp(0.0, 1.0),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 40),
-                          child: Text(
-                            app.t.orgFullNameRegional,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.45,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.85),
+                        SizedBox(height: d * 0.14),
+                        Opacity(
+                          // Uzatish boshlanganda tashkilot nomi so'nadi —
+                          // login ekranida o'z matni bor.
+                          opacity: (_settle.value * (1 - h)).clamp(0.0, 1.0),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 40),
+                            child: Text(
+                              app.t.orgFullNameRegional,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.45,
+                                fontWeight: FontWeight.w500,
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
+                ],
+              );
+            },
+          ),
         ),
-      ),
+      ],
     );
   }
 }
