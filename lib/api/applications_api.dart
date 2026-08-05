@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../core/json_x.dart';
 import '../data/app_data.dart';
 import '../models/models.dart';
 import 'api_client.dart';
@@ -28,11 +29,11 @@ class DuplicateHit {
   });
 
   factory DuplicateHit.fromJson(Map<String, dynamic> j) => DuplicateHit(
-        applicationId: (j['id'] ?? j['application_id']) as int,
+        applicationId: asInt(j['id'] ?? j['application_id']) ?? 0,
         number: '${j['number'] ?? ''}',
         title: '${j['title'] ?? ''}',
-        confirmations: (j['confirmations'] ?? 0) as int,
-        alreadyConfirmed: (j['already_confirmed'] ?? false) as bool,
+        confirmations: asInt(j['confirmations']) ?? 0,
+        alreadyConfirmed: asBool(j['already_confirmed']),
       );
 }
 
@@ -180,6 +181,27 @@ class ApplicationsApi {
     return Murojaat.fromApi((res.data as Map).cast<String, dynamic>());
   }
 
+  /// `GET /applications/{id}/history` — **fuqaro-tomon** timeline (2026-08-04):
+  /// `[{status, at, actor_type}]`, `FORWARDED` bandида `organization`.
+  /// Hokimga eskalatsiya bu ro'yxatда **yo'q** (ichki jarayon).
+  ///
+  /// Xato bo'lsa bo'sh ro'yxat — ekran mavjud (embedded) tarixni ishlatadi.
+  Future<List<StatusEvent>> fetchHistory(String id) async {
+    if (!_live) return const [];
+    try {
+      final res = await _client.dio.get('/applications/$id/history');
+      if (res.statusCode != 200) return const [];
+      final data = res.data;
+      final list = data is List ? data : (data is Map ? data['items'] as List? ?? const [] : const []);
+      return list
+          .whereType<Map>()
+          .map((h) => StatusEvent.fromApi(h.cast<String, dynamic>()))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// `POST /applications/{id}/cancel` — fuqaro o'zi bekor qiladi (TZ §5.1).
   Future<bool> cancel(String id, {String? reason}) async {
     if (!_live) {
@@ -283,9 +305,7 @@ class TrackResult {
       createdAt: date(j['created_at']) ?? DateTime.now(),
       completedAt: date(j['completed_at']),
       closedAt: date(j['closed_at']),
-      directionId: j['direction_id'] is int
-          ? j['direction_id'] as int
-          : int.tryParse('${j['direction_id'] ?? ''}'),
+      directionId: asInt(j['direction_id']),
       receptionTarget: j['reception_target'] as String?,
     );
   }

@@ -85,7 +85,6 @@ class _DrawerMenuState extends State<DrawerMenu> {
                   child: Container(
                     key: const ValueKey('drawer-profile-card'),
                     width: double.infinity,
-                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
@@ -107,82 +106,65 @@ class _DrawerMenuState extends State<DrawerMenu> {
                         ),
                       ],
                     ),
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.10),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.48),
-                              width: 1.5,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: Stack(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 20, 14, 16),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(3),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withValues(alpha: 0.10),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.48),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: ProfileAvatar(
+                                    path: app.avatarPath,
+                                    size: 50,
+                                    name: app.userName,
+                                    onDark: true,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                // Doira yonida: familiya (tepada) + ism (pastda).
+                                Expanded(child: _NameStack(fullName: app.userName ?? t.guestBtn)),
+                              ],
                             ),
                           ),
-                          child: ProfileAvatar(
-                            path: app.avatarPath,
-                            size: 50,
-                            name: app.userName,
-                            onDark: true,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                app.userName ?? t.guestBtn,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  height: 1.2,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                          // «Fuqaro» — kartaning tepasiga yopishgan tab (o'ngда).
+                          Positioned(
+                            top: 0,
+                            right: 16,
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(10, 5, 10, 6),
+                              decoration: const BoxDecoration(
+                                color: Color(0x26FFFFFF),
+                                borderRadius: BorderRadius.only(
+                                  bottomLeft: Radius.circular(12),
+                                  bottomRight: Radius.circular(12),
                                 ),
                               ),
-                              const SizedBox(height: 7),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.13),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.verified_user_outlined,
-                                      size: 12,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.86,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Flexible(
-                                      child: Text(
-                                        app.isGuest ? t.guestBtn : t.citizen,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Colors.white.withValues(
-                                            alpha: 0.88,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.verified_user_outlined, size: 11, color: Colors.white.withValues(alpha: 0.86)),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    app.isGuest ? t.guestBtn : t.citizen,
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.9)),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -458,6 +440,40 @@ class _ControlRow extends StatelessWidget {
           trailing,
         ],
       ),
+    );
+  }
+}
+
+/// Ism-familiyani ustma-ust ko'rsatadi: familiya (tepada, yirikroq) + ism.
+class _NameStack extends StatelessWidget {
+  final String fullName;
+  const _NameStack({required this.fullName});
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final surname = parts.isNotEmpty ? parts.first : fullName;
+    final given = parts.length > 1 ? parts.sublist(1).join(' ') : '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          surname,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, height: 1.15, fontWeight: FontWeight.w800, color: Colors.white),
+        ),
+        if (given.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            given,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 14, height: 1.15, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.9)),
+          ),
+        ],
+      ],
     );
   }
 }

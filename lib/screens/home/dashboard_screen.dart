@@ -68,9 +68,34 @@ class DashboardScreen extends StatelessWidget {
                       left: -20,
                       child: GlassCircle(size: 110, opacity: 0.06),
                     ),
+                    // Tashkilot nomi — kartaning **tepasiga yopishgan** tab
+                    // («Jonli» kabi): tepa burchaklar to'g'ri, pastki yumaloq.
+                    Positioned(
+                      top: 0,
+                      left: 22,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
+                        decoration: const BoxDecoration(
+                          color: Color(0x30FFFFFF),
+                          borderRadius: BorderRadius.only(
+                            bottomLeft: Radius.circular(14),
+                            bottomRight: Radius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          AppConfig.orgShort,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                     Padding(
-                      padding: const EdgeInsets.all(22),
+                      padding: const EdgeInsets.fromLTRB(22, 34, 22, 24),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
                             child: Column(
@@ -93,35 +118,11 @@ class DashboardScreen extends StatelessWidget {
                                     letterSpacing: 0.1,
                                   ),
                                 ),
-                                const SizedBox(height: 5),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.16),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    AppConfig.orgShort,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.92,
-                                      ),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
                               ],
                             ),
                           ),
                           // Profil rasmi — doira ichida (profilда tanlanadi, lokal).
-                          // Bosilса profil ekrani ochiladi.
-                          // ⚡ `Floating` olib tashlandi — u doimiy animatsiya
-                          // bo'lgani uchun bosh ekran hech qachon "tinch"
-                          // holatga o'tmasdi.
+                          // «sal pastroqda» — Row.end bilan pastki chetга tekislanadi.
                           GestureDetector(
                             onTap: app.isGuest
                                 ? null
@@ -180,7 +181,7 @@ class DashboardScreen extends StatelessWidget {
         if (ticket != null) ...[
           FadeSlideIn(
             delay: const Duration(milliseconds: 90),
-            child: _ActiveTicketCard(onTap: () => onGoToTab(2)),
+            child: _ActiveTicketCard(onTap: () => onGoToTab(1)),
           ),
           const SizedBox(height: 20),
         ],
@@ -234,6 +235,8 @@ class DashboardScreen extends StatelessWidget {
             child: _InfoRow(
               key: ValueKey('dashboard-info-${s.id}'),
               icon: s.icon,
+              // Har bo'limga o'ziga xos rang — kartalar oddiy bo'lib qolmasin.
+              color: _infoColors[i % _infoColors.length],
               title: s.title[lang] ?? '',
               onTap: () => Navigator.of(
                 context,
@@ -246,16 +249,27 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// Ma'lumot bo'limining bitta qatori — yengil ko'k fonli alohida karta.
-/// Barcha kartalar salom bannerining brend ko'k ranglari bilan uyg'unlashadi.
+/// Ma'lumot bo'limlarining rangli ikonkalari — har bo'lim o'z rangida
+/// (kartalar oddiy/xira bo'lib qolmasin).
+const List<Color> _infoColors = [
+  Color(0xFF1E5FBF), // ko'k
+  Color(0xFF0E7490), // teal
+  Color(0xFF00A96B), // yashil
+  Color(0xFFD9822B), // to'q sariq
+  Color(0xFF7C3AED), // binafsha
+];
+
+/// Ma'lumot bo'limining bitta qatori — oq karta + **rangli gradient ikonka**.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
+  final Color color;
   final String title;
   final VoidCallback onTap;
 
   const _InfoRow({
     super.key,
     required this.icon,
+    required this.color,
     required this.title,
     required this.onTap,
   });
@@ -264,17 +278,18 @@ class _InfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const cardColor = Colors.white;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Container(
         decoration: BoxDecoration(
-          color: cardColor,
+          // Temaga moslashadi — dark rejimda karta ham to'q bo'ladi.
+          color: scheme.surface,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: AppColors.navy.withValues(alpha: 0.06),
+              color: AppColors.navy.withValues(alpha: isDark ? 0.28 : 0.06),
               blurRadius: 12,
               offset: const Offset(0, 3),
             ),
@@ -296,14 +311,22 @@ class _InfoRow extends StatelessWidget {
                 child: Row(
                   children: [
                     Container(
-                      width: 42,
-                      height: 42,
+                      width: 44,
+                      height: 44,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: AppColors.blue.withValues(alpha: 0.07),
+                        // Rangli gradient — «arizalarim» kartasidagi kabi jonli.
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [color, Color.lerp(color, Colors.black, 0.18)!],
+                        ),
                         borderRadius: BorderRadius.circular(14),
+                        boxShadow: [
+                          BoxShadow(color: color.withValues(alpha: 0.32), blurRadius: 10, offset: const Offset(0, 4)),
+                        ],
                       ),
-                      child: Icon(icon, size: 21, color: scheme.primary),
+                      child: Icon(icon, size: 22, color: Colors.white),
                     ),
                     const SizedBox(width: 13),
                     Expanded(
@@ -311,8 +334,8 @@ class _InfoRow extends StatelessWidget {
                         title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.navy,
+                        style: TextStyle(
+                          color: scheme.onSurface,
                           fontSize: 15,
                           height: 1.2,
                           fontWeight: FontWeight.w700,
@@ -323,7 +346,7 @@ class _InfoRow extends StatelessWidget {
                     Icon(
                       Icons.chevron_right,
                       size: 21,
-                      color: AppColors.navy.withValues(alpha: 0.42),
+                      color: scheme.onSurface.withValues(alpha: 0.42),
                     ),
                   ],
                 ),

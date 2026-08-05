@@ -28,9 +28,19 @@ Shader _goldShader(Rect rect, double alpha) => LinearGradient(
       stops: const [0.0, 0.55, 1.0],
     ).createShader(rect);
 
-/// Bitta harfni o'lchash uchun tayyor `TextPainter` (kontursiz, o'lcham uchun).
-TextPainter _measure(String ch, double fontSize, double letterSpacing) {
-  return TextPainter(
+/// Harf o'lchovlari keshi — o'lchash **faqat** (harf, shrift) ga bog'liq,
+/// [progress] ga emas. Kesh bo'lmasa har kadrda «QABULXONASI» uchun 11 ta
+/// `TextPainter.layout()` bekorga qayta ishlardi (splash pasti — jank manbai).
+/// Splash animatsiyasi davomida shrift o'lchami o'zgarmaydi, shu sabab kesh
+/// bir marta to'ladi. (Statik — CustomPainter har kadrda qayta yaratiladi.)
+final Map<String, Size> _glyphSizeCache = {};
+
+/// Bitta harfning o'lchamini (keshdan) qaytaradi — o'lchash uchun.
+Size _measure(String ch, double fontSize, double letterSpacing) {
+  final key = '$ch|${fontSize.toStringAsFixed(2)}|$letterSpacing';
+  final cached = _glyphSizeCache[key];
+  if (cached != null) return cached;
+  final tp = TextPainter(
     text: TextSpan(
       text: ch,
       style: TextStyle(
@@ -41,6 +51,9 @@ TextPainter _measure(String ch, double fontSize, double letterSpacing) {
     ),
     textDirection: TextDirection.ltr,
   )..layout();
+  final size = Size(tp.width, tp.height);
+  _glyphSizeCache[key] = size;
+  return size;
 }
 
 /// Harfni `origin` ga (chap-yuqori burchak) oltin gradient + jigarrang kontur

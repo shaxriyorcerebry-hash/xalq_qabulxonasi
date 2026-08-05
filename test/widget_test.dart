@@ -65,11 +65,14 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500)); // AnimatedSwitcher
     await tester.pump(const Duration(milliseconds: 900)); // dashboard stagger
 
-    // Bottom bar 4 tab yorlig'i.
+    // Bottom bar 3 tab yorlig'i: Asosiy · Navbat holati · AI suhbat.
+    // (Online «navbat olish» chek berish oqimi 2026-08-04 da olib tashlandi;
+    // «Navbat holati» jonli tablo + ogohlantirish sifatida qoladi.)
     expect(find.text('Asosiy'), findsWidgets);
-    expect(find.text('Navbat olish'), findsWidgets);
     expect(find.text('Navbat holati'), findsWidgets);
     expect(find.text('AI suhbat'), findsWidgets);
+    // Chek berish tabi endi yo'q.
+    expect(find.text('Navbat olish'), findsNothing);
     expect(find.byKey(const ValueKey('main-tabs-pattern')), findsOneWidget);
     expect(
       tester.widget<Opacity>(find.byKey(const ValueKey('main-tabs-pattern-opacity'))).opacity,

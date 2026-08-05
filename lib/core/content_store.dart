@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/content_api.dart';
 import '../data/content_models.dart';
+import 'json_x.dart';
 
 /// Ma'lumot bo'limlari kontenti — server + qurilma keshi.
 ///
@@ -104,7 +105,7 @@ class ContentStore extends ChangeNotifier {
     if (items is! List) return const [];
     return items
         .whereType<Map>()
-        .where((e) => (e['is_active'] ?? true) as bool)
+        .where((e) => asBool(e['is_active'], fallback: true))
         .map((e) => ContentSectionItem.fromJson(e.cast<String, dynamic>()))
         .toList();
   }

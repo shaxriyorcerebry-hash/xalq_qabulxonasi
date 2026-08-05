@@ -257,20 +257,15 @@ class StepCard extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(
-              // Chegarasiz: tanlanmagan — yumshoq to'ldirish, tanlangan —
-              // urg'u rangi. Zamonaviy, tinch ko'rinish.
-              color: done
-                  ? Color.alphaBlend(
-                      scheme.primary.withValues(alpha: 0.09),
-                      scheme.surface,
-                    )
-                  : scheme.surface,
+              // To'liq oq karta (tanlangan/tanlanmagan bir xil) — chek belgisi
+              // tanlangan holatni ko'rsatadi; fon endi kulrang bo'lib qolmaydi.
+              color: scheme.surface,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0E3A6B).withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
+                  color: const Color(0xFF0E3A6B).withValues(alpha: 0.12),
+                  blurRadius: 16,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),

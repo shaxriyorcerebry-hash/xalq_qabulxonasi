@@ -7,10 +7,13 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../api/queue_api.dart';
 import '../../core/app_state.dart';
 import '../../core/config.dart';
+import '../../core/l10n.dart';
 import '../../core/qr_brightness.dart';
+import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
+import '../../widgets/fx.dart';
 import '../../widgets/status_meta.dart';
 
 class QueueStatusScreen extends StatefulWidget {
@@ -34,7 +37,9 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
-    _startPolling();
+    // Polling faqat tab ochiq bo'lganda — boshqa tab'da bekorga tarmoq/batareya
+    // sarflamaydi (FadeIndexedStack barcha tab'ni tirik saqlaydi).
+    if (widget.active) _startPolling();
   }
 
   @override
@@ -65,6 +70,14 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
   void didUpdateWidget(covariant QueueStatusScreen old) {
     super.didUpdateWidget(old);
     if (old.active != widget.active) {
+      // Tab ochilganda — darhol yangilab, polling'ni yoqamiz; yopilganda
+      // to'xtatamiz (tarmoq/batareya tejamkorligi).
+      if (widget.active) {
+        _refresh();
+        _startPolling();
+      } else {
+        _timer?.cancel();
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _syncBrightness();
       });
@@ -82,7 +95,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     // Batareya optimizatsiyasi: ilova fonda bo'lsa polling to'xtaydi.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       _timer?.cancel();
-    } else if (state == AppLifecycleState.resumed) {
+    } else if (state == AppLifecycleState.resumed && widget.active) {
       _startPolling();
     }
   }
@@ -93,19 +106,22 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     if (ticket == null) return;
     final isDemo = ticket.qrToken == null || ticket.qrToken!.startsWith('demo-');
     if (!isDemo) {
+      // Real talon — holat FAQAT serverdan keladi. Tarmoq uzilsa oxirgi
+      // holat saqlanadi va «oflayn» ko'rsatiladi; soxta navbat harakati
+      // QILINMAYDI (aks holda fuqaroga noto'g'ri «chaqirildi» ko'rinardi).
       try {
         final updated = await _api.getTicketStatus(ticket);
         if (!mounted) return;
         setState(() => _offline = false);
         app.setTicket(updated);
-        return;
       } catch (_) {
         if (mounted) setState(() => _offline = true);
       }
-    } else {
-      if (mounted && !_offline) setState(() => _offline = true);
+      return;
     }
-    _advanceLocally(app, ticket); // demo / tarmoq yo'q
+    // Faqat demo talon tarmoqqa chiqmasdan holatni oldinga suradi.
+    if (mounted && !_offline) setState(() => _offline = true);
+    _advanceLocally(app, ticket);
   }
 
   /// Tarmoqsiz demo — holatni oldinga suradi (ovozsiz).
@@ -138,22 +154,23 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        Row(
-          children: [
-            Expanded(child: ScreenHeader(title: t.statusTitle, subtitle: t.statusSubtitle, icon: Icons.monitor_heart_outlined)),
-            // RepaintBoundary — pulslanuvchi badge butun ekranni qayta chizdirmasin.
-            RepaintBoundary(child: _LiveBadge(label: t.liveNow)),
-          ],
-        ),
+        // Kreativ gradient hero-header — brend ko'k oilasi, shisha doiralar va
+        // "jonli" puls halqasi (ekran monitoring xarakterini ta'kidlaydi).
+        RepaintBoundary(child: _QueueHeader(t: t, pulse: _pulse)),
         if (_offline && ticket != null) ...[
           const SizedBox(height: 12),
           _amberBanner(t.offlineDemo),
         ],
         const SizedBox(height: 20),
-        if (ticket == null) _emptyState(context, app) else FadeSlideIn(child: _TicketCard(ticket: ticket, pulse: _pulse)),
+        // Chek endi ilovadan berilmaydi — navbat qabulxona binosidagi kioskdan.
+        // Talon (agar biror oqimda o'rnatilgan bo'lsa) baribir ko'rsatiladi.
+        if (ticket == null)
+          FadeSlideIn(child: _GetTicketNotice(t: t))
+        else
+          FadeSlideIn(child: _TicketCard(ticket: ticket, pulse: _pulse)),
         const SizedBox(height: 24),
         SectionLabel(t.remainingQueues, icon: Icons.list_alt_outlined),
-        const _OtherQueues(),
+        _OtherQueues(active: widget.active),
       ],
     );
   }
@@ -173,19 +190,86 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     );
   }
 
-  Widget _emptyState(BuildContext context, AppState app) {
-    final t = app.t;
+}
+
+/// «Navbat olish» ogohlantiruvchi kartasi — chek endi ilovadan berilmaydi,
+/// fuqaro qabulxona binosidagi kioskdan oladi. Zamonaviy, brend ko'k oilasida,
+/// lekin ekranga xalaqit bermaydigan darajada ixcham.
+class _GetTicketNotice extends StatelessWidget {
+  final Tr t;
+  const _GetTicketNotice({required this.t});
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
-      decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(20)),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        // To'liq oq (light) / surface (dark) — shaffof emas; box shadow bilan
+        // fon naqshidan aniq ajralib turadi.
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: isDark ? 0.30 : 0.12),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.confirmation_number_outlined, size: 54, color: scheme.onSurface.withValues(alpha: 0.25)),
-          const SizedBox(height: 16),
-          Text(t.noActiveTicket, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(t.noActiveTicketHint, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: scheme.onSurface.withValues(alpha: 0.6), height: 1.35)),
+          Row(
+            children: [
+              // Gradient ikonka — kichik urg'u, salobat beradi.
+              Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: AppGradients.brand,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(color: AppColors.navy.withValues(alpha: 0.28), blurRadius: 14, offset: const Offset(0, 6)),
+                  ],
+                ),
+                child: const Icon(Icons.confirmation_number_outlined, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.queueGetNoticeTitle,
+                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: scheme.primary)),
+                    const SizedBox(height: 4),
+                    Text(t.queueGetNoticeBody,
+                        style: TextStyle(fontSize: 13, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.78), fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Yumshoq ajratgich + kiosk izohi.
+          Container(height: 1, color: scheme.primary.withValues(alpha: 0.10)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.place_outlined, size: 16, color: scheme.primary.withValues(alpha: 0.8)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(t.queueGetNoticeHint,
+                    style: TextStyle(fontSize: 12.5, height: 1.35, color: scheme.onSurface.withValues(alpha: 0.6))),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -365,7 +449,8 @@ class _TicketCard extends StatelessWidget {
 /// «Qolgan navbatlar» — jonli tablo (`GET /monitor/queue`), 6 soniyada
 /// yangilanadi. Tarmoq bo'lmasa oxirgi olingan ro'yxat ko'rsatiladi.
 class _OtherQueues extends StatefulWidget {
-  const _OtherQueues();
+  final bool active;
+  const _OtherQueues({this.active = true});
 
   @override
   State<_OtherQueues> createState() => _OtherQueuesState();
@@ -380,8 +465,26 @@ class _OtherQueuesState extends State<_OtherQueues> {
   @override
   void initState() {
     super.initState();
+    if (widget.active) _start();
+  }
+
+  void _start() {
     _refresh();
+    _timer?.cancel();
     _timer = Timer.periodic(ApiConfig.queuePollInterval, (_) => _refresh());
+  }
+
+  @override
+  void didUpdateWidget(covariant _OtherQueues old) {
+    super.didUpdateWidget(old);
+    // Tab yopilsa polling to'xtaydi, ochilsa qayta boshlanadi (tarmoq tejamkorligi).
+    if (old.active != widget.active) {
+      if (widget.active) {
+        _start();
+      } else {
+        _timer?.cancel();
+      }
+    }
   }
 
   @override
@@ -410,6 +513,7 @@ class _OtherQueuesState extends State<_OtherQueues> {
     final app = context.watch<AppState>();
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     if (_queues == null) {
       return Padding(
@@ -444,22 +548,45 @@ class _OtherQueuesState extends State<_OtherQueues> {
           delay: Duration(milliseconds: i * 55),
           begin: const Offset(0, 14),
           child: Opacity(
-            opacity: dim ? 0.5 : 1,
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(14)),
-              child: Row(
-                children: [
-                  Text(q.number, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 12),
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: meta.color, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(meta.label, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.65)))),
-                  Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.45)),
-                  const SizedBox(width: 4),
-                  Text(q.room, style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
-                ],
+            opacity: dim ? 0.6 : 1,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                decoration: BoxDecoration(
+                  // To'liq oq karta + yengil soya — fon naqshidan ajralib turadi
+                  // (shaffof/glass emas).
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy.withValues(alpha: isDark ? 0.24 : 0.08),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Text(q.number, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(width: 12),
+                    // Status nuqtasi — yumshoq rangli nur bilan.
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: meta.color,
+                        shape: BoxShape.circle,
+                        boxShadow: [BoxShadow(color: meta.color.withValues(alpha: 0.5), blurRadius: 6, spreadRadius: 0.5)],
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(child: Text(meta.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.72)))),
+                    Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
+                    const SizedBox(width: 4),
+                    Text(q.room, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.65))),
+                  ],
+                ),
               ),
             ),
           ),
@@ -469,33 +596,139 @@ class _OtherQueuesState extends State<_OtherQueues> {
   }
 }
 
-class _LiveBadge extends StatefulWidget {
-  final String label;
-  const _LiveBadge({required this.label});
-  @override
-  State<_LiveBadge> createState() => _LiveBadgeState();
-}
-
-class _LiveBadgeState extends State<_LiveBadge> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000))..repeat(reverse: true);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+/// «Navbat holati» ekranining kreativ hero-header'i — brend ko'k gradient,
+/// shisha doiralar, oq shisha ikonka + **jonli puls halqasi** (monitoring
+/// xarakteriga urg'u) va yuqori o'ngda «Jonli» pill.
+class _QueueHeader extends StatelessWidget {
+  final Tr t;
+  final Animation<double> pulse; // 0↔1 (reverse repeat) — jonli nafas.
+  const _QueueHeader({required this.t, required this.pulse});
 
   @override
   Widget build(BuildContext context) {
-    const color = Color(0xFF1E9E6A);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: AppGradients.brand,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(color: AppColors.navy.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            // Chuqurlik beruvchi shisha doiralar (dashboard banneri kabi).
+            const Positioned(top: -28, right: -22, child: GlassCircle(size: 118)),
+            const Positioned(bottom: -36, left: -26, child: GlassCircle(size: 98, opacity: 0.06)),
+            // «Jonli» belgi — kartaning **tepasiga yopishgan** (tab kabi):
+            // tepa burchaklar to'g'ri, faqat pastki burchaklar yumaloq.
+            Positioned(top: 0, right: 18, child: _LivePill(pulse: pulse, label: t.liveNow)),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  // Oq shisha ikonka + tarqaluvchi jonli halqa (radar-ping).
+                  SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        AnimatedBuilder(
+                          animation: pulse,
+                          builder: (context, _) {
+                            final v = pulse.value;
+                            return Container(
+                              width: 40 + 14 * v,
+                              height: 40 + 14 * v,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.16 * (1 - v)),
+                              ),
+                            );
+                          },
+                        ),
+                        Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.monitor_heart_outlined, color: Colors.white, size: 25),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(t.statusTitle,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: 0.1)),
+                        const SizedBox(height: 4),
+                        Text(t.statusSubtitle,
+                            style: TextStyle(fontSize: 12.5, height: 1.3, color: Colors.white.withValues(alpha: 0.85))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Gradient ustidagi «Jonli» belgi — oq shisha pill + nafas oluvchi yashil nuqta.
+class _LivePill extends StatelessWidget {
+  final Animation<double> pulse;
+  final String label;
+  const _LivePill({required this.pulse, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    const dot = Color(0xFF4ADE9E); // gradient ustida yaqqol ko'rinadigan yashil
+    return Container(
+      // Tepasi kartaga yopishgan — faqat pastki burchaklar yumaloq (tab).
+      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+      decoration: const BoxDecoration(
+        color: Color(0x33FFFFFF), // white 20%
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(14),
+          bottomRight: Radius.circular(14),
+        ),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          FadeTransition(opacity: _c, child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: color, shape: BoxShape.circle))),
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (context, _) {
+              final v = 0.45 + 0.55 * pulse.value;
+              return Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dot.withValues(alpha: v),
+                  shape: BoxShape.circle,
+                  boxShadow: [BoxShadow(color: dot.withValues(alpha: 0.6 * pulse.value), blurRadius: 6, spreadRadius: 0.5)],
+                ),
+              );
+            },
+          ),
           const SizedBox(width: 6),
-          Text(widget.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: color)),
+          Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white)),
         ],
       ),
     );

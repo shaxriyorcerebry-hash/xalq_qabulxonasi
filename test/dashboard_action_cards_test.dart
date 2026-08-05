@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:xalq_qabulxonasi/core/app_state.dart';
+import 'package:xalq_qabulxonasi/core/theme.dart';
 import 'package:xalq_qabulxonasi/screens/home/dashboard_screen.dart';
 
 void main() {
@@ -21,6 +22,7 @@ void main() {
       ChangeNotifierProvider.value(
         value: app,
         child: MaterialApp(
+          theme: AppTheme.light(),
           home: Scaffold(
             extendBody: true,
             appBar: AppBar(toolbarHeight: 64),

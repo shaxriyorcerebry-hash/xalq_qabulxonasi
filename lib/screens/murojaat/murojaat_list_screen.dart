@@ -7,7 +7,6 @@ import '../../core/app_state.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
-import '../../widgets/common.dart';
 import '../../widgets/deadline_countdown.dart';
 import '../../widgets/fx.dart';
 import '../../widgets/status_meta.dart';
@@ -104,7 +103,7 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        ScreenHeader(title: t.murojaatTitle, subtitle: t.murojaatSubtitle, icon: Icons.description_outlined),
+        _MurojaatHeader(t: t),
         const SizedBox(height: 16),
         _FilterBar(
           filter: _filter,
@@ -213,7 +212,7 @@ class _MurojaatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final meta = StatusMeta.murojaat(m.status, t);
+    final ps = PathStatus.of(m.status, t); // soddalashtirilgan 3-holat
     final sub = scheme.onSurface.withValues(alpha: 0.6);
 
     return Container(
@@ -222,75 +221,96 @@ class _MurojaatCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
-            color: meta.color.withValues(alpha: 0.12),
+            color: ps.color.withValues(alpha: 0.12),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: meta.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(meta.icon, color: meta.color, size: 23),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(22),
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        m.title[lang]!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.25),
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: ps.color.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(ps.icon, color: ps.color, size: 23),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(Icons.tag, size: 14, color: sub),
-                          const SizedBox(width: 4),
-                          Text(m.number, style: TextStyle(fontSize: 12.5, color: sub, fontWeight: FontWeight.w600)),
-                          const SizedBox(width: 14),
-                          Icon(Icons.event, size: 14, color: sub),
-                          const SizedBox(width: 4),
-                          Text(fmtDate(m.createdAt), style: TextStyle(fontSize: 12.5, color: sub)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          _Chip(color: meta.color, icon: meta.icon, label: meta.label),
-                          // Ustuvorlik ko'rsatilmaydi — fuqaro uni tanlamaydi.
-                          if (m.confirmations > 0)
-                            _miniBadge(StatusMeta(AppColors.blue, '+${m.confirmations}', Icons.how_to_reg)),
-                          // ADR-018 — jonli sanoq; muddat o'tsa o'zi qizil ko'rsatadi.
-                          if (m.deadline != null && m.isOpen) DeadlineCountdown(murojaat: m, compact: true),
-                        ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // O'ngdagi status tab uchun joy qoldiriladi (right).
+                            Padding(
+                              padding: const EdgeInsets.only(right: 80),
+                              child: Text(
+                                m.title[lang]!,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.25),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Icon(Icons.tag, size: 14, color: sub),
+                                const SizedBox(width: 4),
+                                Text(m.number, style: TextStyle(fontSize: 12.5, color: sub, fontWeight: FontWeight.w600)),
+                                const SizedBox(width: 14),
+                                Icon(Icons.event, size: 14, color: sub),
+                                const SizedBox(width: 4),
+                                Text(fmtDate(m.createdAt), style: TextStyle(fontSize: 12.5, color: sub)),
+                              ],
+                            ),
+                            // Qo'shimcha belgilar (chek/tasdiq/muddat) — bo'lsa.
+                            if (m.queueTicket != null || m.confirmations > 0 || (m.deadline != null && m.isOpen)) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  // Kioskda olingan navbat taloni (bo'lsa) — «H-004».
+                                  if (m.queueTicket != null)
+                                    _Chip(
+                                      color: StatusMeta.ticket(m.queueTicket!.status, t).color,
+                                      icon: Icons.confirmation_number_outlined,
+                                      label: m.queueTicket!.number,
+                                    ),
+                                  if (m.confirmations > 0)
+                                    _miniBadge(StatusMeta(AppColors.blue, '+${m.confirmations}', Icons.how_to_reg)),
+                                  // ADR-018 — jonli sanoq; muddat o'tsa o'zi qizil.
+                                  if (m.deadline != null && m.isOpen) DeadlineCountdown(murojaat: m, compact: true),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            // Status — kartaning tepasiga yopishgan tab («Jonli» kabi).
+            Positioned(top: 0, right: 16, child: IgnorePointer(child: StatusTab(ps))),
+          ],
         ),
       ),
     );
@@ -387,6 +407,70 @@ class _Chip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
         ],
+      ),
+    );
+  }
+}
+
+/// «Murojaatlarim» kreativ hero-header — brend gradient, shisha doiralar,
+/// oq shisha ikonka (Navbat holati header'i uslubida).
+class _MurojaatHeader extends StatelessWidget {
+  final Tr t;
+  const _MurojaatHeader({required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: AppGradients.brand,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(color: AppColors.navy.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: [
+            const Positioned(top: -28, right: -22, child: GlassCircle(size: 118)),
+            const Positioned(bottom: -36, left: -26, child: GlassCircle(size: 98, opacity: 0.06)),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: const Icon(Icons.folder_copy_rounded, color: Colors.white, size: 25),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(t.murojaatTitle,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: 0.1)),
+                        const SizedBox(height: 4),
+                        Text(t.murojaatSubtitle,
+                            style: TextStyle(fontSize: 12.5, height: 1.3, color: Colors.white.withValues(alpha: 0.85))),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

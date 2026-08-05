@@ -1,3 +1,4 @@
+import '../core/json_x.dart';
 import 'api_client.dart';
 
 /// Auth natijasi — backend `{access_token, refresh_token, ..., user}` javobi.
@@ -24,7 +25,7 @@ class AuthResult {
       refreshToken: j['refresh_token'] as String?,
       name: user is Map ? user['full_name'] as String? : null,
       passportSeries: passportSeries ?? (user is Map ? user['passport_series'] as String? : null),
-      phoneVerified: user is Map ? (user['phone_verified'] ?? false) as bool : false,
+      phoneVerified: user is Map ? asBool(user['phone_verified']) : false,
     );
   }
 }
@@ -64,18 +65,17 @@ class CitizenProfile {
   factory CitizenProfile.fromJson(Map<String, dynamic> j) {
     // Javob `{citizen:{…}}` yoki to'g'ridan-to'g'ri obyekt bo'lishi mumkin.
     final m = (j['citizen'] ?? j['user'] ?? j) as Map;
-    int? asInt(dynamic v) => v is int ? v : int.tryParse('${v ?? ''}');
     return CitizenProfile(
       fullName: m['full_name'] as String?,
       passportMasked: (m['passport_series_masked'] ?? m['passport_series'] ?? m['pinfl_masked']) as String?,
       phone: m['phone'] as String?,
-      phoneVerified: (m['phone_verified'] ?? false) as bool,
+      phoneVerified: asBool(m['phone_verified']),
       address: m['address'] as String?,
       email: m['email'] as String?,
       regionId: asInt(m['region_id']),
       districtId: asInt(m['district_id']),
       preferredLanguage: m['preferred_language'] as String?,
-      hasPassword: (m['has_password'] ?? false) as bool,
+      hasPassword: asBool(m['has_password']),
     );
   }
 }
@@ -139,8 +139,8 @@ class AuthApi {
     }
     final d = res.data as Map;
     return PassportCheck(
-      valid: (d['valid'] ?? false) as bool,
-      alreadyRegistered: (d['already_registered'] ?? false) as bool,
+      valid: asBool(d['valid']),
+      alreadyRegistered: asBool(d['already_registered']),
     );
   }
 

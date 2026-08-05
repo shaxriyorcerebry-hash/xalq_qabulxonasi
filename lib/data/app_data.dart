@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/json_x.dart';
 import '../core/l10n.dart';
 import '../models/models.dart';
 import 'info_data.dart';
@@ -27,7 +28,7 @@ class AppCategory {
       id: '${j['id']}',
       name: {for (final l in Lang.values) l: nm},
       icon: _iconFor(nm, '${j['icon'] ?? ''}'),
-      slaMinutes: (j['sla_minutes'] ?? 1440) as int,
+      slaMinutes: asInt(j['sla_minutes']) ?? 1440,
     );
   }
 
@@ -64,7 +65,7 @@ class Region {
 
 /// Idoraga xos qiymatlar (tilга bog'liq emas).
 class AppConfig {
-  static const String orgShort = 'Xalq qabulxonasi';
+  static const String orgShort = 'Toshkent viloyati Xalq qabulxonasi';
   // Raqamlar `info_kiosk` bilan bir xil (bitta idora).
   static const String address = 'Nurafshon shahri, Toshkent viloyati';
   static const String phone = '(71) 230-24-30';

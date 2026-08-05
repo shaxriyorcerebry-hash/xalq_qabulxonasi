@@ -131,43 +131,25 @@ class _SplashScreenState extends State<SplashScreen>
         statusBarColor: Colors.transparent,
       ),
       child: Scaffold(
-        body: AnimatedBuilder(
-          animation: Listenable.merge([_main, _exit]),
-          builder: (context, _) => _scene(app),
+        // Fon SOBIT — animatsiyadan TASHQARIDA qurilib, har kadrda qayta
+        // yaratilmaydi (ilova birinchi taassuroti — jank bo'lmasligi kerak).
+        // Faqat medal + matn `AnimatedBuilder` ichida jonlanadi.
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            const _SplashBackground(),
+            AnimatedBuilder(
+              animation: Listenable.merge([_main, _exit]),
+              builder: (context, _) => _animatedContent(app),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _scene(AppState app) {
-    // Fon SOBIT: native launch rangining ustida 50% Al-Buxoriy rasmi, uning
-    // ustida esa mavjud splash ranglaridagi yarim shaffof ko'k parda turadi.
-    // To'q asos rasm yuklanguncha oq/qora "miltillash"ni oldini oladi.
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: AppColors.navyDeep),
-        Opacity(
-          key: const ValueKey('splash-background-image-opacity'),
-          opacity: 0.5,
-          child: Image.asset(
-            'assets/images/Al_Buxoriy.png',
-            key: const ValueKey('splash-background-image'),
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-          ),
-        ),
-        const DecoratedBox(
-          key: ValueKey('splash-blue-overlay'),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x990E3A6B), Color(0xA60A2A50), Color(0xB3071A33)],
-            ),
-          ),
-        ),
-        SafeArea(
+  Widget _animatedContent(AppState app) {
+    return SafeArea(
           child: LayoutBuilder(
             builder: (context, box) {
               // Yig'ilish paytidagi katta medal, ekran o'lchamiga moslashadi.
@@ -232,8 +214,44 @@ class _SplashScreenState extends State<SplashScreen>
               );
             },
           ),
-        ),
-      ],
+        );
+  }
+}
+
+/// Splash foni — SOBIT: to'q ko'k asos + 50% Al-Buxoriy rasmi + yarim shaffof
+/// ko'k parda. Animatsiyadan tashqarida bir marta quriladi (har kadrda emas).
+class _SplashBackground extends StatelessWidget {
+  const _SplashBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: AppColors.navyDeep),
+          Opacity(
+            key: const ValueKey('splash-background-image-opacity'),
+            opacity: 0.5,
+            child: Image.asset(
+              'assets/images/Al_Buxoriy.png',
+              key: const ValueKey('splash-background-image'),
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+            ),
+          ),
+          const DecoratedBox(
+            key: ValueKey('splash-blue-overlay'),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x990E3A6B), Color(0xA60A2A50), Color(0xB3071A33)],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

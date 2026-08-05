@@ -67,6 +67,21 @@ class InfoPageScreen extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════════
 // Qabul tartibi — bosqichlar + hujjatlar + qonuniy eslatma
 // ════════════════════════════════════════════════════════════════════
+
+/// Kerakli hujjatlar qatorlari uchun matnga mos ikonka + rang.
+const List<IconData> _docIcons = [
+  Icons.badge_outlined, // pasport / ID
+  Icons.edit_document, // yozma murojaat
+  Icons.handshake_outlined, // ishonchnoma (vakil)
+  Icons.folder_open_outlined, // avvalgi hujjatlar
+];
+const List<Color> _docColors = [
+  Color(0xFF1E5FBF),
+  Color(0xFF00A96B),
+  Color(0xFF7C3AED),
+  Color(0xFF0E7490),
+];
+
 class _QabulBody extends StatelessWidget {
   final Lang lang;
   final Tr t;
@@ -151,6 +166,8 @@ class _QabulBody extends StatelessWidget {
         ),
         ...docs.indexed.map((e) {
           final (i, doc) = e;
+          final docIcon = _docIcons[i % _docIcons.length];
+          final docColor = _docColors[i % _docColors.length];
           return _staggered(
             i,
             baseMs: 180,
@@ -160,16 +177,30 @@ class _QabulBody extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
+                  // Oq karta + yengil soya — matn fondan ajralib turadi.
+                  color: scheme.surface,
                   borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(color: const Color(0xFF0E3A6B).withValues(alpha: 0.07), blurRadius: 12, offset: const Offset(0, 4)),
+                  ],
                 ),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Icon(Icons.description_outlined, size: 21, color: scheme.primary),
+                    // Matnga mos rangli ikonka.
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: docColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(docIcon, size: 21, color: docColor),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(doc, style: const TextStyle(fontSize: 14, height: 1.45)),
+                      child: Text(doc, style: const TextStyle(fontSize: 14, height: 1.4)),
                     ),
                   ],
                 ),
@@ -179,23 +210,38 @@ class _QabulBody extends StatelessWidget {
         }),
         const SizedBox(height: 14),
 
-        // ── Qonuniy eslatma (sariq panel) ──
+        // ── Qonuniy eslatma (sariq panel + konstitutsiya kitobi) ──
         FadeSlideIn(
           delay: const Duration(milliseconds: 420),
-          child: Container(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF3A2F14) : const Color(0xFFFFF7E6),
               border: Border.all(color: isDark ? const Color(0xFF5C4A1F) : const Color(0xFFF0DFB4)),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Column(
+            child: Stack(
+              children: [
+                // Konstitutsiya kitobi — burchakda vazmin bezak (illyustratsiya).
+                Positioned(
+                  right: -14,
+                  bottom: -16,
+                  child: Icon(
+                    Icons.menu_book_rounded,
+                    size: 96,
+                    color: (isDark ? const Color(0xFFE7C86B) : const Color(0xFF7A5B12)).withValues(alpha: 0.10),
+                  ),
+                ),
+                Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(Icons.gavel_outlined,
-                        size: 19, color: isDark ? const Color(0xFFE7C86B) : const Color(0xFF7A5B12)),
+                    // Konstitutsiya kitobi ikonkasi (oldingi bolg'a o'rniga).
+                    Icon(Icons.menu_book_rounded,
+                        size: 20, color: isDark ? const Color(0xFFE7C86B) : const Color(0xFF7A5B12)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -221,6 +267,9 @@ class _QabulBody extends StatelessWidget {
                 ),
               ],
             ),
+              ],
+            ),
+          ),
           ),
         ),
       ],
@@ -743,8 +792,17 @@ class _OrgButton extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
+              // Oq karta + yengil soya (bordersiz) — asosiy ekrandagi bo'limlar
+              // kabi bir-biridan ajralib turadi.
+              color: scheme.surface,
               borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0E3A6B).withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: Row(
               children: [

@@ -68,3 +68,66 @@ class StatusMeta {
   }
 
 }
+
+/// Ariza yo'lining soddalashtirilgan **3 holati** (Jarayon · Biriktirilgan ·
+/// Yakunlagan) + terminal (Rad etildi / Bekor qilindi). Banner, ro'yxat
+/// kartasi va stepper — hammasi shu bir manbadan foydalanadi.
+class PathStatus {
+  final String label;
+  final Color color;
+  final IconData icon;
+  const PathStatus(this.label, this.color, this.icon);
+
+  static const _green = Color(0xFF1E8E5F);
+  static const _amber = Color(0xFFD79412);
+  static const _grey = Color(0xFF7A8798);
+  static const _red = Color(0xFFC94A4A);
+
+  factory PathStatus.of(MurojaatStatus s, Tr t) {
+    switch (s) {
+      case MurojaatStatus.yonaltirildi:
+        return PathStatus(t.pathStep2, _green, Icons.link_rounded);
+      case MurojaatStatus.bajarildi:
+      case MurojaatStatus.yopildi:
+        return PathStatus(t.pathStep3, _green, Icons.verified_outlined);
+      case MurojaatStatus.radEtildi:
+        return PathStatus(t.mStRejected, _red, Icons.block);
+      case MurojaatStatus.bekorQilindi:
+        return PathStatus(t.mStCancelled, _grey, Icons.cancel_outlined);
+      default:
+        // yangi · biriktirilmagan · biriktirildi · korilmoqda · jarayonda ·
+        // malumotKutilmoqda · qaytaOchildi — hammasi «Jarayon».
+        return PathStatus(t.pathStep1, _amber, Icons.autorenew);
+    }
+  }
+}
+
+/// Kartaning **tepasiga yopishgan** status tab — tepa burchaklar to'g'ri,
+/// pastki yumaloq (huddi «Jonli» kabi). Karta `ClipRRect` ichida, `Stack`da
+/// `Positioned(top: 0, right: …)` bilan joylashtiriladi.
+class StatusTab extends StatelessWidget {
+  final PathStatus status;
+  const StatusTab(this.status, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+      decoration: BoxDecoration(
+        color: status.color,
+        borderRadius: const BorderRadius.only(
+          bottomLeft: Radius.circular(14),
+          bottomRight: Radius.circular(14),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(status.icon, size: 14, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(status.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}

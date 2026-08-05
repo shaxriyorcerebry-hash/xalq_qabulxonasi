@@ -1,3 +1,4 @@
+import '../core/json_x.dart';
 import '../core/l10n.dart';
 
 // ── Qabul manzili (GET /kiosk/reception-points) ─────────────────────
@@ -32,12 +33,12 @@ class ReceptionPoint {
   String get target => receptionTarget ?? (ticketPrefix == 'P' ? 'prezident' : 'hokim');
 
   factory ReceptionPoint.fromJson(Map<String, dynamic> j) => ReceptionPoint(
-        id: j['id'] as int,
-        nameUz: (j['name_uz'] ?? '') as String,
-        nameRu: (j['name_ru'] ?? j['name_uz'] ?? '') as String,
+        id: asInt(j['id']) ?? 0,
+        nameUz: '${j['name_uz'] ?? ''}',
+        nameRu: '${j['name_ru'] ?? j['name_uz'] ?? ''}',
         roomNumber: j['room_number']?.toString(),
         ticketPrefix: j['ticket_prefix'] as String?,
-        sortOrder: (j['sort_order'] ?? 0) as int,
+        sortOrder: asInt(j['sort_order']) ?? 0,
         receptionTarget: j['reception_target'] as String?,
       );
 
@@ -75,10 +76,10 @@ class Issue {
   String name(Lang lang) => lang == Lang.ru ? nameRu : nameUz; // en → uz
 
   factory Issue.fromJson(Map<String, dynamic> j) => Issue(
-        id: j['id'] as int,
-        nameUz: (j['name_uz'] ?? '') as String,
-        nameRu: (j['name_ru'] ?? j['name_uz'] ?? '') as String,
-        sortOrder: (j['sort_order'] ?? 0) as int,
+        id: asInt(j['id']) ?? 0,
+        nameUz: '${j['name_uz'] ?? ''}',
+        nameRu: '${j['name_ru'] ?? j['name_uz'] ?? ''}',
+        sortOrder: asInt(j['sort_order']) ?? 0,
       );
 }
 
@@ -108,14 +109,15 @@ class Direction {
   String name(Lang lang) => lang == Lang.ru ? nameRu : nameUz; // en → uz
 
   factory Direction.fromJson(Map<String, dynamic> j) => Direction(
-        id: j['id'] as int,
-        nameUz: (j['name_uz'] ?? '') as String,
-        nameRu: (j['name_ru'] ?? j['name_uz'] ?? '') as String,
+        id: asInt(j['id']) ?? 0,
+        nameUz: '${j['name_uz'] ?? ''}',
+        nameRu: '${j['name_ru'] ?? j['name_uz'] ?? ''}',
         department: j['department'] as String?,
         room: '${j['room_number'] ?? ''}',
-        sortOrder: (j['sort_order'] ?? 0) as int,
+        sortOrder: asInt(j['sort_order']) ?? 0,
         issues: ((j['issues'] as List?) ?? const [])
-            .map((e) => Issue.fromJson((e as Map).cast<String, dynamic>()))
+            .whereType<Map>()
+            .map((e) => Issue.fromJson(e.cast<String, dynamic>()))
             .toList()
           ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)),
       );
@@ -187,8 +189,8 @@ class Ticket {
         qrUrl: j['qr_url'] as String?,
         directionName: directionName,
         room: '${j['room_number'] ?? ''}',
-        position: (j['position'] ?? 0) as int,
-        estimatedWaitMinutes: j['estimated_wait_minutes'] as int?,
+        position: asInt(j['position']) ?? 0,
+        estimatedWaitMinutes: asInt(j['estimated_wait_minutes']),
         status: ticketStatusFrom(j['status'] as String?),
       );
 
@@ -199,7 +201,7 @@ class Ticket {
         qrUrl: qrUrl,
         directionName: '${j['direction_name'] ?? directionName}',
         room: '${j['room_number'] ?? room}',
-        position: (j['position'] ?? position) as int,
+        position: asInt(j['position']) ?? position,
         estimatedWaitMinutes: estimatedWaitMinutes,
         status: ticketStatusFrom(j['status'] as String?),
       );
@@ -256,8 +258,8 @@ class AiRouting {
   const AiRouting({this.shouldRoute = false, this.directionId, this.directionName, this.reason});
 
   factory AiRouting.fromJson(Map<String, dynamic>? j) => AiRouting(
-        shouldRoute: (j?['should_route'] ?? false) as bool,
-        directionId: j?['direction_id'] as int?,
+        shouldRoute: asBool(j?['should_route']),
+        directionId: asInt(j?['direction_id']),
         directionName: j?['direction_name'] as String?,
         reason: j?['reason'] as String?,
       );
@@ -288,8 +290,9 @@ class AiAnswer {
         citations: ((j['sources'] ?? j['citations']) as List? ?? const [])
             .map(Citation.fromAny)
             .toList(),
-        routing: AiRouting.fromJson(j['routing'] as Map<String, dynamic>?),
-        grounded: (j['grounded'] ?? false) as bool,
+        routing: AiRouting.fromJson(
+            j['routing'] is Map ? (j['routing'] as Map).cast<String, dynamic>() : null),
+        grounded: asBool(j['grounded']),
         disclaimer: j['disclaimer'] as String?,
       );
 }
@@ -370,6 +373,36 @@ class StatusEvent {
   final DateTime at;
   final Map<Lang, String>? note;
   const StatusEvent({required this.status, required this.at, this.note});
+
+  /// `GET /applications/{id}/history` bandidan (fuqaro-tomon timeline,
+  /// 2026-08-04). `FORWARDED` bandида `organization: {id, name}` bo'ladi —
+  /// nomi izohga yoziladi («Elektr tarmoqlari»).
+  factory StatusEvent.fromApi(Map<String, dynamic> j) {
+    final org = j['organization'];
+    final orgName = org is Map ? '${org['name'] ?? ''}' : '';
+    return StatusEvent(
+      status: murojaatStatusFromApi(j['status'] as String?),
+      at: DateTime.tryParse('${j['at'] ?? j['created_at']}')?.toLocal() ?? DateTime.now(),
+      note: orgName.isEmpty ? null : {for (final l in Lang.values) l: orgName},
+    );
+  }
+}
+
+/// Kioskda olingan navbat taloni — `queue_ticket` (`/applications/mine`,
+/// `/{id}`, 2026-08-04). Fuqaro chekni jismonan kioskda oladi, ilova faqat
+/// **kuzatadi**.
+class MurojaatTicket {
+  final String number; // ticket_number (H-004)
+  final String room; // room_number (102)
+  final TicketStatus status;
+
+  const MurojaatTicket({required this.number, required this.room, required this.status});
+
+  factory MurojaatTicket.fromJson(Map<String, dynamic> j) => MurojaatTicket(
+        number: '${j['ticket_number'] ?? ''}',
+        room: '${j['room_number'] ?? ''}',
+        status: ticketStatusFrom(j['status'] as String?),
+      );
 }
 
 /// Murojaatga biriktirilgan fayl — ilovada **faqat ko'rsatiladi**,
@@ -398,7 +431,7 @@ class MurojaatAttachment {
 }
 
 /// `int` yoki raqamli satrni `int?` ga aylantiradi.
-int? _asInt(dynamic v) => v is int ? v : int.tryParse('${v ?? ''}');
+// Xavfsiz JSON o'qish (`asInt`/`asBool`) — `core/json_x.dart`.
 
 /// Bitta satrni uchala tilga qo'yadi (backend bir tilda bergan holat).
 Map<Lang, String> _localized(String s) =>
@@ -462,6 +495,17 @@ class Murojaat {
   final int reopenCount; // qayta ochish soni (TZ limit 2)
   final int confirmations; // ADR-018 — "+1 tasdiq" bergan fuqarolar soni
 
+  /// Backend `awaiting_confirmation` (2026-08-04) — fuqaro Ha/Yo'q ni
+  /// ko'rsatish tetigi. `true`: tashkilot COMPLETED yubordi YOKI deadline o'tdi.
+  /// `null` bo'lsa (eski javob) — statusdan hisoblanadi.
+  final bool? awaitingConfirmApi;
+
+  /// `completed` | `deadline` | `null` — Ha/Yo'q oynasi tepasidagi matn uchun.
+  final String? resolutionReason;
+
+  /// Kioskda olingan navbat taloni (bo'lsa) — ilovada faqat kuzatiladi.
+  final MurojaatTicket? queueTicket;
+
   const Murojaat({
     required this.id,
     required this.number,
@@ -483,10 +527,17 @@ class Murojaat {
     this.rating,
     this.reopenCount = 0,
     this.confirmations = 0,
+    this.awaitingConfirmApi,
+    this.resolutionReason,
+    this.queueTicket,
   });
 
   bool get canCancel => cancellableStatuses.contains(status);
-  bool get awaitingConfirm => status == MurojaatStatus.bajarildi;
+
+  /// Fuqaro «hal etildimi» (Ha/Yo'q) ni ko'radimi. Backend `awaiting_confirmation`
+  /// bergan bo'lsa — o'shani ishlatamiz (deadline holati ham qamraladi); aks
+  /// holda eski mantiq (COMPLETED statusi).
+  bool get awaitingConfirm => awaitingConfirmApi ?? (status == MurojaatStatus.bajarildi);
 
   /// Murojaat hali ishlanmoqdami (deadline sanog'i shunda ko'rsatiladi).
   bool get isOpen =>
@@ -530,8 +581,8 @@ class Murojaat {
           : _localizedName(j['direction']),
       issue: _localizedName(j['issue']),
       // Nom kelmasa ham id qoladi — ekran uni ma'lumotnomadan tarjima qiladi.
-      directionId: _asInt(j['direction_id'] ?? (j['direction'] is Map ? j['direction']['id'] : null)),
-      issueId: _asInt(j['issue_id'] ?? (j['issue'] is Map ? j['issue']['id'] : null)),
+      directionId: asInt(j['direction_id'] ?? (j['direction'] is Map ? j['direction']['id'] : null)),
+      issueId: asInt(j['issue_id'] ?? (j['issue'] is Map ? j['issue']['id'] : null)),
       receptionTarget: j['reception_target'] as String?,
       attachments: ((j['attachments'] as List?) ?? const [])
           .whereType<Map>()
@@ -550,9 +601,14 @@ class Murojaat {
                 note: h['note'] != null ? l('${h['note']}') : null,
               ))
           .toList(),
-      rating: j['rating'] as int?,
-      reopenCount: (j['reopen_count'] ?? 0) as int,
-      confirmations: (j['confirmations'] ?? 0) as int,
+      rating: asInt(j['rating']),
+      reopenCount: asInt(j['reopen_count']) ?? 0,
+      confirmations: asInt(j['confirmations']) ?? 0,
+      awaitingConfirmApi: j['awaiting_confirmation'] is bool ? j['awaiting_confirmation'] as bool : null,
+      resolutionReason: j['resolution_reason'] as String?,
+      queueTicket: j['queue_ticket'] is Map
+          ? MurojaatTicket.fromJson((j['queue_ticket'] as Map).cast<String, dynamic>())
+          : null,
     );
   }
 
@@ -565,6 +621,9 @@ class Murojaat {
     int? directionId,
     int? issueId,
     String? receptionTarget,
+    bool? awaitingConfirmApi,
+    String? resolutionReason,
+    MurojaatTicket? queueTicket,
   }) =>
       Murojaat(
         id: id,
@@ -587,6 +646,9 @@ class Murojaat {
         rating: rating ?? this.rating,
         reopenCount: reopenCount ?? this.reopenCount,
         confirmations: confirmations ?? this.confirmations,
+        awaitingConfirmApi: awaitingConfirmApi ?? this.awaitingConfirmApi,
+        resolutionReason: resolutionReason ?? this.resolutionReason,
+        queueTicket: queueTicket ?? this.queueTicket,
       );
 }
 

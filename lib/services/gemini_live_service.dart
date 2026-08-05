@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -106,8 +107,11 @@ class GeminiLiveService extends ChangeNotifier {
   bool _playerReady = false;
   bool _closing = false;
 
-  /// O'ynatilishi kutayotgan namunalar (int16).
-  final List<int> _playQueue = [];
+  /// O'ynatilishi kutayotgan namunalar (int16). `ListQueue` (dumaloq bufer) —
+  /// old tomondan olish O(1). Oddiy `List` da `removeRange(0, …)` qolgan barcha
+  /// namunalarni surardi (O(n)); audio o'ynatishdan tez kelsa navbat o'sib,
+  /// har chaqiruv qimmatlashib, ovoz suhbatida jank berardi.
+  final ListQueue<int> _playQueue = ListQueue<int>();
 
   VoiceState _state = VoiceState.idle;
   VoiceState get state => _state;
@@ -420,8 +424,8 @@ class GeminiLiveService extends ChangeNotifier {
         drained = _state == VoiceState.speaking;
       } else {
         final take = _playQueue.length < chunk ? _playQueue.length : chunk;
-        out = _playQueue.sublist(0, take);
-        _playQueue.removeRange(0, take);
+        // Old tomondan O(1) — har namuna `removeFirst` (ListQueue dumaloq bufer).
+        out = List<int>.generate(take, (_) => _playQueue.removeFirst());
       }
     } catch (_) {
       out = List<int>.filled(2400, 0);

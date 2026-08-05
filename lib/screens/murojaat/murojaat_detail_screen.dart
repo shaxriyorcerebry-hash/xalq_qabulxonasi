@@ -90,11 +90,14 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
   Future<void> _loadDetail() async {
     final detail = _safe(() => _api.fetchDetail(_m.id));
     final tracked = _safe(() => _api.track(_m.number));
-    final results = await Future.wait([detail, tracked]);
+    // Fuqaro-tomon timeline (2026-08-04) — alohida endpoint.
+    final history = _api.fetchHistory(_m.id);
+    final results = await Future.wait([detail, tracked, history]);
     if (!mounted) return;
 
     var next = (results[0] as Murojaat?) ?? _m;
     final track = results[1] as TrackResult?;
+    final events = results[2] as List<StatusEvent>;
 
     // `track` faqat to'ldiradi — to'liq yozuvdagi qiymatni bosib o'tmaydi.
     if (track != null) {
@@ -103,7 +106,23 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
         receptionTarget: next.receptionTarget ?? track.receptionTarget,
       );
     }
+    // Serverdan kelgan timeline — bo'sh bo'lmasa embedded tarixning o'rnini oladi.
+    if (events.isNotEmpty) {
+      next = next.copyWith(history: events);
+    }
     setState(() => _m = next);
+  }
+
+  /// Timeline'dan `FORWARDED` bandidagi tashkilot nomi (bo'lsa) — stepper
+  /// «Tashkilotga yo'naltirildi» bosqichi ostida ko'rsatiladi.
+  String? get _forwardedOrg {
+    for (final e in _m.history) {
+      if (e.status == MurojaatStatus.yonaltirildi && e.note != null) {
+        final name = e.note![Lang.uz] ?? '';
+        if (name.isNotEmpty) return name;
+      }
+    }
+    return null;
   }
 
   /// Xatoni yutib `null` qaytaradi — bitta manba yiqilsa ikkinchisi ishlaydi.
@@ -158,12 +177,12 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
 
   Future<void> _resolved(AppState app) async {
     // POST /applications/{id}/confirm-close (COMPLETED → CLOSED + baho) (TZ §5.2).
-    final rating = await _ratingSheet(app);
-    if (rating == null) return;
-    final ok = await _run(app, () => _api.confirmClose(_m.id, rating: rating));
+    final result = await _ratingSheet(app);
+    if (result == null) return;
+    final ok = await _run(app, () => _api.confirmClose(_m.id, rating: result.rating, comment: result.comment));
     if (!ok) return;
     _apply(
-      _m.copyWith(status: MurojaatStatus.yopildi, rating: rating, history: [..._m.history, _ev(MurojaatStatus.yopildi)]),
+      _m.copyWith(status: MurojaatStatus.yopildi, rating: result.rating, history: [..._m.history, _ev(MurojaatStatus.yopildi)]),
       app.t.doneThanks,
     );
   }
@@ -192,6 +211,10 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
     final lang = app.lang;
     final scheme = Theme.of(context).colorScheme;
     final meta = StatusMeta.murojaat(_m.status, t);
+    // Soddalashtirilgan 3-holat (Jarayon · Biriktirilgan · Yakunlagan) —
+    // banner tepasidagi tab shu bilan ko'rsatiladi.
+    final ps = PathStatus.of(_m.status, t);
+    final org = _forwardedOrg;
 
     return Scaffold(
       appBar: AppBar(title: Text(_m.number)),
@@ -212,39 +235,86 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
               ),
               child: Container(
                 key: ValueKey(_m.status),
-                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   // Status rangidan yumshoq gradient tus — tekis fondan boyroq.
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      meta.color.withValues(alpha: 0.16),
-                      meta.color.withValues(alpha: 0.06),
+                      ps.color.withValues(alpha: 0.16),
+                      ps.color.withValues(alpha: 0.06),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: meta.color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(13),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Stack(
+                    children: [
+                      // Joriy status — kartaning tepasiga yopishgan tab («Jonli» kabi).
+                      Positioned(top: 0, right: 16, child: StatusTab(ps)),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: ps.color.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(ps.icon, color: ps.color, size: 23),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Biriktirilgan tashkilot nomi (bo'lsa) — asosiy
+                                  // matn; aks holda status nomi ko'rsatiladi.
+                                  if (org != null && org.isNotEmpty) ...[
+                                    Text(t.responsibleOrg,
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.55))),
+                                    const SizedBox(height: 2),
+                                    Text(org,
+                                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                                  ] else
+                                    Text(ps.label,
+                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ps.color)),
+                                  if (_m.isOverdue) ...[
+                                    const SizedBox(height: 8),
+                                    _tag(AppColors.danger, t.overdue, Icons.timer_off_outlined),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Icon(meta.icon, color: meta.color, size: 23),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(child: Text(meta.label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: meta.color))),
-                    if (_m.isOverdue)
-                      _tag(AppColors.danger, t.overdue, Icons.timer_off_outlined),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
+            // ── Ariza yo'li (stepper) ──
+            // Bekor/rad holatida ko'rsatilmaydi — banner yetarli.
+            if (_StatusPath.visibleFor(_m.status)) ...[
+              const SizedBox(height: 16),
+              FadeSlideIn(
+                begin: const Offset(0, 16),
+                duration: const Duration(milliseconds: 400),
+                child: _StatusPath(status: _m.status, t: t, forwardedOrg: _forwardedOrg),
+              ),
+            ],
+            // ── Kioskda olingan navbat taloni (bo'lsa) ──
+            if (_m.queueTicket != null) ...[
+              const SizedBox(height: 12),
+              _TicketBlock(ticket: _m.queueTicket!, t: t),
+            ],
             const SizedBox(height: 20),
             Text(_m.title[lang]!, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, height: 1.2)),
             const SizedBox(height: 12),
@@ -354,6 +424,13 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
     );
   }
 
+  /// `resolution_reason` → kontekst matni (`completed`/`deadline`), yoki `null`.
+  String? _resolutionText(Tr t) => switch (_m.resolutionReason) {
+        'completed' => t.resolCompleted,
+        'deadline' => t.resolDeadline,
+        _ => null,
+      };
+
   List<Widget> _actions(BuildContext context, AppState app, Tr t) {
     final scheme = Theme.of(context).colorScheme;
     final widgets = <Widget>[];
@@ -361,27 +438,68 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
     if (_m.awaitingConfirm) {
       widgets.addAll([
         const SizedBox(height: 22),
-        Text(t.confirmQuestion, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => _notResolved(app),
-                style: OutlinedButton.styleFrom(foregroundColor: scheme.error, side: BorderSide(color: scheme.error.withValues(alpha: 0.5))),
-                icon: const Icon(Icons.close, size: 20),
-                label: Text(t.confirmNotDone),
-              ),
+        FadeSlideIn(
+          begin: const Offset(0, 16),
+          duration: const Duration(milliseconds: 400),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+            decoration: BoxDecoration(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.outlineVariant),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () => _resolved(app),
-                icon: const Icon(Icons.check, size: 20),
-                label: Text(t.confirmDone),
-              ),
+            child: Column(
+              children: [
+                Icon(Icons.help_outline, size: 26, color: scheme.primary),
+                const SizedBox(height: 10),
+                // `resolution_reason` bo'lsa — kontekst («Tashkilot javob berdi»
+                // yoki «Muddat tugadi»); aks holda ko'rsatilmaydi.
+                if (_resolutionText(t) != null) ...[
+                  Text(_resolutionText(t)!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: scheme.primary)),
+                  const SizedBox(height: 6),
+                ],
+                Text(t.confirmQuestion,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text(t.confirmHint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, height: 1.35, color: scheme.onSurface.withValues(alpha: 0.6))),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    // «Yo'q» — qizil (hal etilmadi → reopen, izoh so'raladi).
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _notResolved(app),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.danger,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.close, size: 20),
+                        label: Text(t.confirmNotDone),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    // «Ha» — yashil (hal etildi → 1-5 baho so'raladi, keyin yopiladi).
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _resolved(app),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.check, size: 20),
+                        label: Text(t.confirmDone),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ]);
     }
@@ -445,14 +563,15 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
           );
         });
       },
-    );
+      // Sheet yopilgach controller tozalanadi (leak bo'lmasin).
+    ).whenComplete(ctrl.dispose);
   }
 
   // ── Baholash sheet (1-5 yulduz + izoh) ────────────────────────────
-  Future<int?> _ratingSheet(AppState app) {
+  Future<({int rating, String? comment})?> _ratingSheet(AppState app) {
     int stars = 5;
     final comment = TextEditingController();
-    return showModalBottomSheet<int>(
+    return showModalBottomSheet<({int rating, String? comment})>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -489,7 +608,10 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(stars),
+                    onPressed: () {
+                      final c = comment.text.trim();
+                      Navigator.of(ctx).pop((rating: stars, comment: c.isEmpty ? null : c));
+                    },
                     child: Text(app.t.submitBtn),
                   ),
                 ),
@@ -498,7 +620,8 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
           );
         });
       },
-    );
+      // Sheet yopilgach controller tozalanadi (leak bo'lmasin).
+    ).whenComplete(comment.dispose);
   }
 
   Widget _meta(BuildContext context, IconData icon, String text) {
@@ -628,6 +751,265 @@ class _Attachments extends StatelessWidget {
 }
 
 /// Holat tarixi — vertikal timeline (eng eski → yangi).
+/// Ariza yo'li — soddalashtirilgan **3 bosqichli** vertikal stepper
+/// (yetkazib berish kuzatuvi uslubi). 12 status shu 3 bosqichga moslanadi:
+///  0. Jarayonda · 1. Tashkilotga yo'naltirildi · 2. Ariza ko'rib chiqildi
+///
+/// ⚠️ Hokimga eskalatsiya bu yerda **ko'rsatilmaydi** (ichki jarayon).
+/// Bekor qilingan / rad etilgan murojaatlarda yo'l chizilmaydi — status banner
+/// buni allaqachon aniq bildiradi.
+class _StatusPath extends StatelessWidget {
+  final MurojaatStatus status;
+  final Tr t;
+
+  /// «Tashkilotga yo'naltirildi» bosqichi ostida ko'rinadigan tashkilot nomi
+  /// (timeline'dagi `FORWARDED` bandidan) — bo'lmasa ko'rsatilmaydi.
+  final String? forwardedOrg;
+  const _StatusPath({required this.status, required this.t, this.forwardedOrg});
+
+  /// Joriy statusni 3 bosqichdan biriga moslaydi.
+  static int stepOf(MurojaatStatus s) {
+    switch (s) {
+      case MurojaatStatus.yonaltirildi:
+        return 1;
+      case MurojaatStatus.bajarildi:
+      case MurojaatStatus.yopildi:
+        return 2;
+      default:
+        // yangi · biriktirilmagan · biriktirildi · korilmoqda · jarayonda ·
+        // malumotKutilmoqda · qaytaOchildi — hammasi «Jarayonda».
+        return 0;
+    }
+  }
+
+  /// Bekor/rad holatida yo'l ko'rsatilmaydi.
+  static bool visibleFor(MurojaatStatus s) =>
+      s != MurojaatStatus.bekorQilindi && s != MurojaatStatus.radEtildi;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final active = stepOf(status);
+    // Bosqich urg'u ranglari: Jarayon (amber) · Biriktirilgan (yashil) ·
+    // Yakunlagan (yashil). «biriktirilmagan» kabi oraliq statuslar «Jarayon»ga
+    // yig'iladi — fuqaroga faqat 3 ta soddalashtirilgan holat ko'rinadi.
+    const accents = [AppColors.warning, AppColors.success, AppColors.success];
+    final icons = [Icons.autorenew, Icons.link_rounded, Icons.verified_outlined];
+    final labels = [t.pathStep1, t.pathStep2, t.pathStep3];
+    // Biriktirilgan bosqich — tashkilot nomi yetib kelgan bo'lsa yashil check.
+    final assignedStep = forwardedOrg != null && forwardedOrg!.isNotEmpty ? 1 : -1;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.route_outlined, size: 18, color: scheme.primary),
+              const SizedBox(width: 8),
+              Text(t.pathTitle, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < 3; i++)
+            _StepRow(
+              label: labels[i],
+              // 2-bosqich ostida tashkilot nomi (bo'lsa).
+              subtitle: i == 1 ? forwardedOrg : null,
+              icon: icons[i],
+              accent: accents[i],
+              done: i < active,
+              current: i == active,
+              assigned: i == assignedStep && i <= active,
+              isLast: i == 2,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Stepperning bitta bosqichi — chap tomonda nuqta + ulovchi chiziq.
+class _StepRow extends StatelessWidget {
+  final String label;
+  final String? subtitle;
+  final IconData icon;
+  final Color accent;
+  final bool done;
+  final bool current;
+  final bool isLast;
+
+  /// Ariza shu bosqichda tashkilotga **biriktirilgan** — yashil check
+  /// (joriy yoki o'tgan bo'lsa ham yashil qoladi).
+  final bool assigned;
+
+  const _StepRow({
+    required this.label,
+    this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.done,
+    required this.current,
+    required this.isLast,
+    this.assigned = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final reached = done || current;
+    // Biriktirilgan bosqich — doim yashil check. Aks holda: bajarilgan → brend
+    // ko'ki (check); joriy → o'z urg'u rangi; kelgusi → neytral kontur.
+    final dotColor = assigned
+        ? AppColors.success
+        : done
+            ? scheme.primary
+            : current
+                ? accent
+                : scheme.surfaceContainerLow;
+    final iconColor = (reached || assigned) ? Colors.white : scheme.onSurface.withValues(alpha: 0.4);
+    final labelColor = assigned
+        ? AppColors.success
+        : current
+            ? accent
+            : done
+                ? scheme.onSurface
+                : scheme.onSurface.withValues(alpha: 0.45);
+    // Biriktirilgan yoki bajarilgan bosqichda check ikonkasi.
+    final showCheck = assigned || done;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: dotColor,
+                  shape: BoxShape.circle,
+                  border: (reached || assigned) ? null : Border.all(color: scheme.outlineVariant, width: 1.5),
+                  // Joriy bosqich — yumshoq rangli nur (diqqatni tortadi).
+                  boxShadow: current
+                      ? [BoxShadow(color: dotColor.withValues(alpha: 0.35), blurRadius: 10, spreadRadius: 1)]
+                      : null,
+                ),
+                child: Icon(showCheck ? Icons.check : icon, size: 16, color: iconColor),
+              ),
+              if (!isLast)
+                Expanded(
+                  child: Container(
+                    width: 2.5,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    color: done
+                        ? (assigned ? AppColors.success : scheme.primary)
+                        : scheme.outlineVariant,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 5, bottom: isLast ? 6 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                      color: labelColor,
+                    ),
+                  ),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kioskda olingan navbat taloni bloki — ilova faqat **kuzatadi**
+/// (`queue_ticket`, 2026-08-04). Chek fuqaro kioskда oladi.
+class _TicketBlock extends StatelessWidget {
+  final MurojaatTicket ticket;
+  final Tr t;
+  const _TicketBlock({required this.ticket, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final meta = StatusMeta.ticket(ticket.status, t);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: meta.color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(Icons.confirmation_number_outlined, color: meta.color, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${t.ticketLabel}: ${ticket.number}',
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Icon(meta.icon, size: 14, color: meta.color),
+                    const SizedBox(width: 5),
+                    Text(meta.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: meta.color)),
+                    if (ticket.room.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      Icon(Icons.meeting_room_outlined, size: 14, color: scheme.onSurface.withValues(alpha: 0.5)),
+                      const SizedBox(width: 4),
+                      Text('${ticket.room}-${t.room}',
+                          style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Timeline extends StatelessWidget {
   final List<StatusEvent> events;
   final Tr t;

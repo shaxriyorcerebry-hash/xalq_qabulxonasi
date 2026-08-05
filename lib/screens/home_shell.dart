@@ -3,13 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
 import '../core/theme.dart';
-import '../widgets/animations.dart';
 import '../widgets/common.dart';
 import '../widgets/custom_3d_drawer.dart';
 import 'ai_chat_screen.dart';
 import 'drawer_menu.dart';
 import 'home/dashboard_screen.dart';
-import 'queue/queue_get_screen.dart';
 import 'queue/queue_status_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -21,8 +19,25 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  // Tab almashganda sahifa **yo'nalishli** suriladi (chapga/o'ngga) — faqat
+  // bottom bar orqali (swipe o'chirilgan).
+  final PageController _pageController = PageController();
 
-  void _goToTab(int i) => setState(() => _index = i);
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goToTab(int i) {
+    if (i == _index) return;
+    setState(() => _index = i);
+    _pageController.animateToPage(
+      i,
+      duration: const Duration(milliseconds: 340),
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,11 +45,14 @@ class _HomeShellState extends State<HomeShell> {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
 
+    // ⚠️ Online «navbat olish» (chek berish) oqimi olib tashlandi (2026-08-04):
+    // fuqaro chekni **kioskда** oladi. «Navbat holati» tabi qoladi — jonli
+    // tablo + qayerdan navbat olish haqida ogohlantiruvchi karta.
+    // Murojaatlar — «Asosiy» ekrandagi karta orqali ochiladi.
     final tabs = [
       DashboardScreen(onGoToTab: _goToTab),
-      const QueueGetScreen(),
-      // `active` — QR yorqinligi faqat shu tab ochiq bo'lganda (ADR-020).
-      QueueStatusScreen(active: _index == 2),
+      // `active` — QR yorqinligi/polling faqat shu tab ochiq bo'lganda.
+      QueueStatusScreen(active: _index == 1),
       const AiChatScreen(),
     ];
 
@@ -104,12 +122,18 @@ class _HomeShellState extends State<HomeShell> {
           const SizedBox(width: 4),
         ],
       ),
-      // Tab almashganda yumshoq fade (holat saqlanadi)
+      // Tab almashganda sahifa yo'nalishli suriladi; holat saqlanadi
+      // (`_KeepAlive` — barcha tablar tirik qoladi).
       body: Stack(
         fit: StackFit.expand,
         children: [
           const _MainTabsPattern(),
-          FadeIndexedStack(index: _index, children: tabs),
+          PageView(
+            controller: _pageController,
+            physics: const NeverScrollableScrollPhysics(), // faqat bottom bar
+            onPageChanged: (i) => setState(() => _index = i),
+            children: [for (final tab in tabs) _KeepAlive(child: tab)],
+          ),
         ],
       ),
       bottomNavigationBar: _CreativeBottomBar(
@@ -117,13 +141,33 @@ class _HomeShellState extends State<HomeShell> {
         onSelect: _goToTab,
         items: [
           _NavItem(Icons.home_outlined, Icons.home_rounded, t.navHome),
-          _NavItem(Icons.confirmation_number_outlined, Icons.confirmation_number, t.navGetQueue),
           _NavItem(Icons.monitor_heart_outlined, Icons.monitor_heart, t.navQueueStatus),
           _NavItem(Icons.smart_toy_outlined, Icons.smart_toy, t.navAi),
         ],
       ),
       ),
     );
+  }
+}
+
+/// PageView sahifasini **tirik saqlaydi** — tab almashganda ekran holati
+/// (scroll, polling, AI sessiya) yo'qolmaydi.
+class _KeepAlive extends StatefulWidget {
+  final Widget child;
+  const _KeepAlive({required this.child});
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 

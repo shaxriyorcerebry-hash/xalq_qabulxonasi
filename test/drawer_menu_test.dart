@@ -39,7 +39,9 @@ void main() {
     );
     expect(find.byKey(const ValueKey('drawer-settings-card')), findsOneWidget);
     expect(find.byKey(const ValueKey('drawer-logout')), findsOneWidget);
-    expect(find.text('Karimov Jamshid'), findsOneWidget);
+    // Ism doira yonida ustma-ust: familiya (tepada) + ism (pastda).
+    expect(find.text('Karimov'), findsOneWidget);
+    expect(find.text('Jamshid'), findsOneWidget);
     expect(find.text('Fuqaro'), findsOneWidget);
 
     final profileCard = tester.widget<Container>(

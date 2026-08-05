@@ -56,6 +56,10 @@ class DirectoryStore {
     try {
       final dirs = await _api.getDirections();
       if (dirs.isNotEmpty) {
+        // Serverdagi to'liq ro'yxat bilan ALMASHTIRAMIZ — admin yo'nalish/masala
+        // o'chirsa yoki qayta nomlasa, eski yozuv keshda qolib ketmasin.
+        _byId.clear();
+        _issueById.clear();
         _fill(dirs);
         await _prefs?.setString(_cacheKey, jsonEncode(dirs.map(_toJson).toList()));
       }

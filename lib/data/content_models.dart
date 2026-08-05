@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/json_x.dart';
 import '../core/l10n.dart';
 
 /// `GET /kiosk/info/*` javoblaridagi ko'p tilli matn: `{uz, ru, en}`.
@@ -218,7 +219,7 @@ class ReceptionSchedule {
         note: parseL10n(j['note']),
         officials: (j['officials'] as List? ?? const [])
             .whereType<Map>()
-            .where((o) => (o['is_active'] ?? true) as bool)
+            .where((o) => asBool(o['is_active'], fallback: true))
             .map((o) => OfficialSchedule.fromJson(o.cast<String, dynamic>()))
             .toList(),
       );

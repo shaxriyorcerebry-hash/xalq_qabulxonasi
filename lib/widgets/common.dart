@@ -115,25 +115,46 @@ class SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    // Sarlavha fondan **ajralib** tursin — oq (surface) pill + yengil soya.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10, top: 4),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 18, color: scheme.primary),
-            const SizedBox(width: 8),
-          ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.3,
-              color: scheme.onSurface.withValues(alpha: 0.85),
-            ),
+      padding: const EdgeInsets.only(bottom: 12, top: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0E3A6B).withValues(alpha: isDark ? 0.28 : 0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 17, color: scheme.primary),
+                const SizedBox(width: 7),
+              ],
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.2,
+                  color: scheme.onSurface.withValues(alpha: 0.9),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -173,11 +194,21 @@ class ProfileAvatar extends StatelessWidget {
     return (parts[0].characters.take(1).toString() + parts[1].characters.take(1).toString()).toUpperCase();
   }
 
+  /// Rasm yo'q / o'qilmaganda ko'rinadigan zaxira (bosh harflar yoki ikonka).
+  Widget _fallback(Color accent) => _initials.isEmpty
+      ? Icon(Icons.person, size: size * 0.55, color: accent)
+      : Text(
+          _initials,
+          style: TextStyle(
+            fontSize: size * 0.36,
+            fontWeight: FontWeight.w800,
+            color: accent,
+          ),
+        );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final file = path == null ? null : File(path!);
-    final hasImage = file != null && file.existsSync();
     final accent = onDark ? Colors.white : scheme.primary;
 
     return Container(
@@ -194,26 +225,19 @@ class ProfileAvatar extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       alignment: Alignment.center,
-      child: hasImage
-          ? Image.file(
-              file,
+      // `existsSync()` (UI thread'da disk stat) o'rniga to'g'ridan-to'g'ri
+      // `Image.file` — fayl yo'q/buzuq bo'lsa `errorBuilder` zaxirani ko'rsatadi.
+      child: path == null
+          ? _fallback(accent)
+          : Image.file(
+              File(path!),
               width: size,
               height: size,
               fit: BoxFit.cover,
               // Xotira uchun: rasm ekrandagi o'lchamda dekodlanadi.
               cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
-              errorBuilder: (_, _, _) => Icon(Icons.person, size: size * 0.55, color: accent),
-            )
-          : (_initials.isEmpty
-              ? Icon(Icons.person, size: size * 0.55, color: accent)
-              : Text(
-                  _initials,
-                  style: TextStyle(
-                    fontSize: size * 0.36,
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                  ),
-                )),
+              errorBuilder: (_, _, _) => _fallback(accent),
+            ),
     );
   }
 }

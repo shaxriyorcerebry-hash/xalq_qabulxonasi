@@ -213,6 +213,23 @@ class Tr {
   String get navMurojaat =>
       _p(const ['Arizalarni ko‘rish', 'Посмотреть заявления', 'View applications']);
 
+  /// Bottom nav tab uchun qisqa nom (uzun matn sig'maydi).
+  String get navMurojaatShort => _p(const ['Murojaatlar', 'Обращения', 'Appeals']);
+
+  /// Navbat holati ekranidagi ogohlantirish — chek endi ilovadan emas,
+  /// qabulxona binosidagi kioskdan olinadi.
+  String get queueGetNoticeTitle => _p(const ['Navbat olish', 'Получение талона', 'Getting a ticket']);
+  String get queueGetNoticeBody => _p(const [
+        'Toshkent viloyati xalq qabulxonasida navbat olishingiz mumkin',
+        'Талон можно получить в народной приёмной Ташкентской области',
+        'You can get a ticket at the Tashkent region people\'s reception',
+      ]);
+  String get queueGetNoticeHint => _p(const [
+        'Chek qabulxona binosidagi kiosk orqali beriladi',
+        'Талон выдаётся через киоск в здании приёмной',
+        'The ticket is issued via the kiosk in the reception building',
+      ]);
+
   // ── Drawer ──────────────────────────────────────────────────────
   String get menu => _p(const ['Menyu', 'Меню', 'Menu']);
   String get drawerHome => _p(const ['Bosh sahifa', 'Главная', 'Home']);
@@ -682,6 +699,14 @@ class Tr {
   String get mStRejected => _p(const ['Rad etildi', 'Отклонено', 'Rejected']);
   String get mStCancelled => _p(const ['Bekor qilindi', 'Отменено', 'Cancelled']);
 
+  // Ariza yo'li (stepper) — 3 bosqichli soddalashtirilgan ko'rinish:
+  // Jarayon · Biriktirilgan · Yakunlagan.
+  String get responsibleOrg => _p(const ['Mas\'ul tashkilot', 'Ответственная организация', 'Responsible organization']);
+  String get pathTitle => _p(const ['Ariza yo\'li', 'Ход обращения', 'Application progress']);
+  String get pathStep1 => _p(const ['Jarayon', 'В процессе', 'In progress']);
+  String get pathStep2 => _p(const ['Biriktirilgan', 'Прикреплено', 'Assigned']);
+  String get pathStep3 => _p(const ['Yakunlagan', 'Завершено', 'Completed']);
+
   // Ustuvorlik
 
   // Filtr + belgilar
@@ -715,6 +740,26 @@ class Tr {
       ]);
   String get confirmDone => _p(const ['Hal etildi', 'Решено', 'Resolved']);
   String get confirmNotDone => _p(const ['Hal etilmadi', 'Не решено', 'Not resolved']);
+  String get confirmHint => _p(const [
+        '«Ha» — xizmatni baholaysiz · «Yo\'q» — sababini yozasiz',
+        '«Да» — оцените услугу · «Нет» — укажите причину',
+        '"Yes" — rate the service · "No" — state the reason',
+      ]);
+
+  /// `resolution_reason` bo'yicha «hal etildimi» oynasi tepasidagi kontekst.
+  String get resolCompleted => _p(const [
+        'Tashkilot javob berdi',
+        'Организация ответила',
+        'The organization responded',
+      ]);
+  String get resolDeadline => _p(const [
+        'Belgilangan muddat tugadi',
+        'Установленный срок истёк',
+        'The deadline has passed',
+      ]);
+
+  /// Kioskda olingan navbat taloni.
+  String get ticketLabel => _p(const ['Navbat taloni', 'Талон очереди', 'Queue ticket']);
   String get rateTitle => _p(const ['Xizmatni baholang', 'Оцените услугу', 'Rate the service']);
   String get rateCommentHint => _p(const ['Izoh (ixtiyoriy)', 'Комментарий (необязательно)', 'Comment (optional)']);
   String get rejectReasonHint => _p(const [

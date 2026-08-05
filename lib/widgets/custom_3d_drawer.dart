@@ -161,11 +161,24 @@ class Custom3DDrawerState extends State<Custom3DDrawer> with SingleTickerProvide
         if (!didPop && isOpen) close();
       },
       child: Material(
-        // Menyu foni bilan bir xil — sahifa surilganda chetda ochiq rangli
-        // "yoriq" ko'rinmaydi.
-        color: AppColors.navy,
+        // Menyu foni bilan bir xil — sahifa surilganda chetda "yoriq"/chiziq
+        // ko'rinmaydi (fon to'liq bir xil gradient).
+        color: AppColors.navyDeep,
         child: Stack(
           children: [
+            // ── 0. Asosiy fon gradienti — menyu bilan aynan bir xil, shuning
+            // uchun sahifa va menyu orasida chiziq/yoriq sezilmaydi. ──
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.navyDeep, AppColors.blue],
+                  ),
+                ),
+              ),
+            ),
             // ── 1. Menyu (ostida, o'ngda) — yengil parallaks ──
             Positioned(
               top: 0,
