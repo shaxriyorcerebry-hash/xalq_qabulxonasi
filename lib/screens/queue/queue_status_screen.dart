@@ -12,7 +12,6 @@ import '../../core/qr_brightness.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../widgets/animations.dart';
-import '../../widgets/common.dart';
 import '../../widgets/fx.dart';
 import '../../widgets/status_meta.dart';
 
@@ -169,7 +168,7 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
         else
           FadeSlideIn(child: _TicketCard(ticket: ticket, pulse: _pulse)),
         const SizedBox(height: 24),
-        SectionLabel(t.remainingQueues, icon: Icons.list_alt_outlined),
+        // «Boshqa navbatlar» yorlig'i olib tashlandi — ro'yxat o'zi tushunarli.
         _OtherQueues(active: widget.active),
       ],
     );

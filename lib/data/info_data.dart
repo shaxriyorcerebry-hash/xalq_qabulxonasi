@@ -46,7 +46,10 @@ class InfoData {
 
   // ── Bosh ekrandagi bo'limlar (info_kiosk home, AI'siz) ────────────
   static const List<InfoSection> sections = [
-    InfoSection('qabul', Icons.assignment_outlined, {
+    // Ikonkalar — jiddiy (bir rangli) va bo'lim nomiga MOS:
+    // tartib-qoidalar → ro'yxat, shaxsiy qabul → qo'l siqish, sayyor →
+    // xarita, savollar → savol belgisi, manzil → joylashuv.
+    InfoSection('qabul', Icons.fact_check_outlined, {
       Lang.uz: 'Qabul tartibi',
       Lang.ru: 'Порядок приёма',
       Lang.en: 'Reception procedure',
@@ -57,7 +60,7 @@ class InfoData {
     }),
     // «Ish vaqti va qabul jadvali» bo'limi olib tashlandi — ichidagi 2 bo'lim
     // («Shaxsiy qabul» + «Sayyor qabul») asosiy ma'lumotga chiqarildi.
-    InfoSection('shaxsiy', Icons.co_present_outlined, {
+    InfoSection('shaxsiy', Icons.handshake_outlined, {
       Lang.uz: 'Shaxsiy qabul',
       Lang.ru: 'Личный приём',
       Lang.en: 'In-person reception',
@@ -66,7 +69,7 @@ class InfoData {
       Lang.ru: 'Приём хокима области и его заместителей',
       Lang.en: 'Reception by the governor and deputies',
     }),
-    InfoSection('sayyor', Icons.tour_outlined, {
+    InfoSection('sayyor', Icons.map_outlined, {
       Lang.uz: 'Sayyor qabul',
       Lang.ru: 'Выездной приём',
       Lang.en: 'Mobile reception',
@@ -75,7 +78,7 @@ class InfoData {
       Lang.ru: 'Выездные приёмы организаций в районах',
       Lang.en: 'On-site receptions across districts',
     }),
-    InfoSection('faq', Icons.help_outline, {
+    InfoSection('faq', Icons.quiz_outlined, {
       Lang.uz: "Ko'p beriladigan savollar",
       Lang.ru: 'Частые вопросы',
       Lang.en: 'FAQ',

@@ -702,6 +702,23 @@ class Tr {
   // Ariza yo'li (stepper) — 3 bosqichli soddalashtirilgan ko'rinish:
   // Jarayon · Biriktirilgan · Yakunlagan.
   String get responsibleOrg => _p(const ['Mas\'ul tashkilot', 'Ответственная организация', 'Responsible organization']);
+
+  /// Banner ostidagi holat tushuntirishi — fuqaroga nima bo'layotgani aniq.
+  String get bannerInProgress => _p(const [
+        'Sizning murojaatingiz tegishli tashkilotga yo\'naltirilishi uchun ko\'rib chiqilmoqda',
+        'Ваше обращение рассматривается для направления в соответствующую организацию',
+        'Your application is being reviewed to be forwarded to the relevant organization',
+      ]);
+  String get bannerAssigned => _p(const [
+        'Murojaatingiz mas\'ul tashkilotga biriktirildi va ko\'rib chiqilmoqda',
+        'Ваше обращение прикреплено к ответственной организации и рассматривается',
+        'Your application has been assigned to the responsible organization',
+      ]);
+  String get bannerDone => _p(const [
+        'Murojaatingiz ko\'rib chiqildi',
+        'Ваше обращение рассмотрено',
+        'Your application has been reviewed',
+      ]);
   String get pathTitle => _p(const ['Ariza yo\'li', 'Ход обращения', 'Application progress']);
   String get pathStep1 => _p(const ['Jarayon', 'В процессе', 'In progress']);
   String get pathStep2 => _p(const ['Biriktirilgan', 'Прикреплено', 'Assigned']);

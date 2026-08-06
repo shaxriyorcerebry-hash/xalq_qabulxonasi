@@ -247,51 +247,47 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
                   ),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: Stack(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
                     children: [
-                      // Joriy status — kartaning tepasiga yopishgan tab («Jonli» kabi).
-                      Positioned(top: 0, right: 16, child: StatusTab(ps)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-                        child: Row(
+                      Container(
+                        width: 46,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: ps.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Icon(ps.icon, color: ps.color, size: 23),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: ps.color.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                              child: Icon(ps.icon, color: ps.color, size: 23),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Biriktirilgan tashkilot nomi (bo'lsa) — asosiy
-                                  // matn; aks holda status nomi ko'rsatiladi.
-                                  if (org != null && org.isNotEmpty) ...[
-                                    Text(t.responsibleOrg,
-                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.55))),
-                                    const SizedBox(height: 2),
-                                    Text(org,
-                                        style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
-                                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                                  ] else
-                                    Text(ps.label,
-                                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ps.color)),
-                                  if (_m.isOverdue) ...[
-                                    const SizedBox(height: 8),
-                                    _tag(AppColors.danger, t.overdue, Icons.timer_off_outlined),
-                                  ],
-                                ],
-                              ),
-                            ),
+                            // Biriktirilgan tashkilot nomi (bo'lsa) — asosiy matn.
+                            if (org != null && org.isNotEmpty) ...[
+                              Text(t.responsibleOrg,
+                                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: scheme.onSurface.withValues(alpha: 0.55))),
+                              const SizedBox(height: 2),
+                              Text(org,
+                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                                  maxLines: 2, overflow: TextOverflow.ellipsis),
+                            ] else
+                              Text(ps.label,
+                                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: ps.color)),
+                            // Holat tushuntirishi — fuqaroga jarayon tushunarli.
+                            if (_bannerDesc(t) != null) ...[
+                              const SizedBox(height: 5),
+                              Text(_bannerDesc(t)!,
+                                  style: TextStyle(fontSize: 12.5, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.7))),
+                            ],
+                            if (_m.isOverdue) ...[
+                              const SizedBox(height: 8),
+                              _tag(AppColors.danger, t.overdue, Icons.timer_off_outlined),
+                            ],
                           ],
                         ),
                       ),
@@ -422,6 +418,19 @@ class _MurojaatDetailScreenState extends State<MurojaatDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// Banner ostidagi holat tushuntirishi — 3 bosqichga mos; terminal
+  /// holatlarda (rad/bekor) ko'rsatilmaydi (banner rangi/nomi yetarli).
+  String? _bannerDesc(Tr t) {
+    if (_m.status == MurojaatStatus.radEtildi || _m.status == MurojaatStatus.bekorQilindi) {
+      return null;
+    }
+    return switch (_StatusPath.stepOf(_m.status)) {
+      0 => t.bannerInProgress,
+      1 => t.bannerAssigned,
+      _ => t.bannerDone,
+    };
   }
 
   /// `resolution_reason` → kontekst matni (`completed`/`deadline`), yoki `null`.

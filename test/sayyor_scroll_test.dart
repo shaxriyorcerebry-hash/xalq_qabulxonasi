@@ -64,9 +64,9 @@ void main() {
     await tester.pumpWidget(wrap(const SayyorQabulScreen()));
     await tester.pump();
 
-    // 6 ta tashkilot + bo'lim sarlavhasi = 7. Ro'yxat 17 ta bo'lsa ham
-    // qolganlariga taymer qo'yilmaydi.
-    expect(find.byType(FadeSlideIn), findsNWidgets(7));
+    // 6 ta tashkilot (bo'lim sarlavhasi olib tashlangan). Ro'yxat 17 ta
+    // bo'lsa ham qolganlariga taymer qo'yilmaydi.
+    expect(find.byType(FadeSlideIn), findsNWidgets(6));
 
     await tester.pumpAndSettle();
   });

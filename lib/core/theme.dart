@@ -122,10 +122,14 @@ class AppTheme {
         TargetPlatform.linux: Depth3DPageTransitionsBuilder(),
       }),
       appBarTheme: AppBarTheme(
-        backgroundColor: bg,
+        // Oq (surface) header + yumshoq soya — sahifa fonidan ajralib turadi
+        // (ilgari fon bilan bir xil bo'lib «yo'qolib» qolardi).
+        backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
-        elevation: 0,
-        scrolledUnderElevation: 0.5,
+        elevation: 3,
+        scrolledUnderElevation: 3,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.black.withValues(alpha: 0.20),
         centerTitle: false,
         // Header pastki qirralari yumaloq — kontent "ostiga kirib" ketmaydi.
         shape: const RoundedRectangleBorder(

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -82,7 +84,9 @@ class _DrawerMenuState extends State<DrawerMenu> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-                  child: Container(
+                  child: _Frost(
+                    radius: 24,
+                    child: Container(
                     key: const ValueKey('drawer-profile-card'),
                     width: double.infinity,
                     decoration: BoxDecoration(
@@ -167,12 +171,15 @@ class _DrawerMenuState extends State<DrawerMenu> {
                       ),
                     ),
                   ),
+                  ),
                 ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
                     children: [
-                      Container(
+                      _Frost(
+                        radius: 22,
+                        child: Container(
                         key: const ValueKey('drawer-navigation-card'),
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
@@ -197,8 +204,11 @@ class _DrawerMenuState extends State<DrawerMenu> {
                           ],
                         ),
                       ),
+                      ),
                       const SizedBox(height: 12),
-                      Container(
+                      _Frost(
+                        radius: 22,
+                        child: Container(
                         key: const ValueKey('drawer-settings-card'),
                         padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
                         decoration: BoxDecoration(
@@ -248,6 +258,7 @@ class _DrawerMenuState extends State<DrawerMenu> {
                             ),
                           ],
                         ),
+                      ),
                       ),
                     ],
                   ),
@@ -439,6 +450,25 @@ class _ControlRow extends StatelessWidget {
           const SizedBox(width: 6),
           trailing,
         ],
+      ),
+    );
+  }
+}
+
+/// Karta **orqasidagi** fonni xiralashtiradi (frosted glass) — kartaning
+/// ichidagi kontent o'tkir qoladi, faqat orqadagi gradient/naqsh bulanadi.
+class _Frost extends StatelessWidget {
+  final double radius;
+  final Widget child;
+  const _Frost({required this.radius, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: child,
       ),
     );
   }

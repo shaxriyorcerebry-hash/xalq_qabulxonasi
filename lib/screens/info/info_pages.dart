@@ -656,7 +656,7 @@ class SayyorQabulScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
-            FadeSlideIn(child: SectionLabel(t.chooseOrg, icon: Icons.tour_outlined)),
+            // «Tashkilotni tanlang» yorlig'i olib tashlandi — ro'yxat o'zi aniq.
             ...orgs.indexed.map((e) {
               final (i, org) = e;
               return _staggered(

@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../core/theme.dart';
-import '../../data/app_data.dart';
 import '../../data/info_data.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
@@ -68,13 +67,13 @@ class DashboardScreen extends StatelessWidget {
                       left: -20,
                       child: GlassCircle(size: 110, opacity: 0.06),
                     ),
-                    // Tashkilot nomi — kartaning **tepasiga yopishgan** tab
-                    // («Jonli» kabi): tepa burchaklar to'g'ri, pastki yumaloq.
+                    // «Fuqaro» — kartaning **tepasiga yopishgan** tab, o'ng
+                    // burchakda («Jonli» kabi). Tashkilot nomi header'ga ko'chdi.
                     Positioned(
                       top: 0,
-                      left: 22,
+                      right: 22,
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 7),
+                        padding: const EdgeInsets.fromLTRB(11, 6, 11, 7),
                         decoration: const BoxDecoration(
                           color: Color(0x30FFFFFF),
                           borderRadius: BorderRadius.only(
@@ -82,20 +81,29 @@ class DashboardScreen extends StatelessWidget {
                             bottomRight: Radius.circular(14),
                           ),
                         ),
-                        child: Text(
-                          AppConfig.orgShort,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.verified_user_outlined, size: 12, color: Colors.white.withValues(alpha: 0.9)),
+                            const SizedBox(width: 5),
+                            Text(
+                              t.citizen,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 34, 22, 24),
+                      // Tepada faqat «Fuqaro» tab uchun ozgina joy — matnlar
+                      // markazda turadi (pastga tushib ketmaydi).
+                      padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: Column(
@@ -235,8 +243,6 @@ class DashboardScreen extends StatelessWidget {
             child: _InfoRow(
               key: ValueKey('dashboard-info-${s.id}'),
               icon: s.icon,
-              // Har bo'limga o'ziga xos rang — kartalar oddiy bo'lib qolmasin.
-              color: _infoColors[i % _infoColors.length],
               title: s.title[lang] ?? '',
               onTap: () => Navigator.of(
                 context,
@@ -249,27 +255,17 @@ class DashboardScreen extends StatelessWidget {
   }
 }
 
-/// Ma'lumot bo'limlarining rangli ikonkalari — har bo'lim o'z rangida
-/// (kartalar oddiy/xira bo'lib qolmasin).
-const List<Color> _infoColors = [
-  Color(0xFF1E5FBF), // ko'k
-  Color(0xFF0E7490), // teal
-  Color(0xFF00A96B), // yashil
-  Color(0xFFD9822B), // to'q sariq
-  Color(0xFF7C3AED), // binafsha
-];
-
-/// Ma'lumot bo'limining bitta qatori — oq karta + **rangli gradient ikonka**.
+/// Ma'lumot bo'limining bitta qatori — oq karta + **brend ko'k** davlat
+/// uslubidagi ikonka. Rang-baranglik yo'q: rasmiy platforma palitrasi
+/// (bitta ko'k oila) saqlanadi.
 class _InfoRow extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String title;
   final VoidCallback onTap;
 
   const _InfoRow({
     super.key,
     required this.icon,
-    required this.color,
     required this.title,
     required this.onTap,
   });
@@ -315,18 +311,12 @@ class _InfoRow extends StatelessWidget {
                       height: 44,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        // Rangli gradient — «arizalarim» kartasidagi kabi jonli.
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [color, Color.lerp(color, Colors.black, 0.18)!],
-                        ),
+                        // Jiddiy, rasmiy ko'rinish: yumshoq brend-ko'k fon +
+                        // ko'k ikonka (dekorativ rang-baranglik yo'q).
+                        color: scheme.primary.withValues(alpha: isDark ? 0.16 : 0.08),
                         borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(color: color.withValues(alpha: 0.32), blurRadius: 10, offset: const Offset(0, 4)),
-                        ],
                       ),
-                      child: Icon(icon, size: 22, color: Colors.white),
+                      child: Icon(icon, size: 22, color: scheme.primary),
                     ),
                     const SizedBox(width: 13),
                     Expanded(

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
 import '../core/theme.dart';
+import '../data/app_data.dart';
 import '../widgets/common.dart';
 import '../widgets/custom_3d_drawer.dart';
 import 'ai_chat_screen.dart';
@@ -93,7 +94,8 @@ class _HomeShellState extends State<HomeShell> {
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, height: 1.1, letterSpacing: 0.2),
                   ),
                   Text(
-                    t.orgFullName,
+                    // Hududiy nom — banner tab'idan header'ga ko'chirildi.
+                    AppConfig.orgShort,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 10.5, height: 1.15, color: scheme.onSurface.withValues(alpha: 0.55), fontWeight: FontWeight.w500),
