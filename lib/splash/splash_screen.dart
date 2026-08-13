@@ -48,22 +48,22 @@ class _SplashScreenState extends State<SplashScreen>
   // ── Bosqichlar ────────────────────────────────────────────────────
   // Fon animatsiyasi yo'q — u native launch ekrani bilan bir xil rangda,
   // shuning uchun medal darhol yig'ila boshlaydi.
-  late final Animation<double> _ring = _seg(0.02, 0.24);
-  late final Animation<double> _ribbon = _seg(0.20, 0.44);
-  late final Animation<double> _emblem = _seg(0.38, 0.67);
+  late final CurvedAnimation _ring = _seg(0.02, 0.24);
+  late final CurvedAnimation _ribbon = _seg(0.20, 0.44);
+  late final CurvedAnimation _emblem = _seg(0.38, 0.67);
   // Matn bosqichlari chiziqli — egri chiziq har harfga alohida qo'llanadi.
-  late final Animation<double> _banner = _seg(0.61, 0.85, Curves.linear);
-  late final Animation<double> _arc = _seg(0.70, 0.96, Curves.linear);
-  late final Animation<double> _settle = _seg(0.88, 1.00, Curves.easeOut);
+  late final CurvedAnimation _banner = _seg(0.61, 0.85, Curves.linear);
+  late final CurvedAnimation _arc = _seg(0.70, 0.96, Curves.linear);
+  late final CurvedAnimation _settle = _seg(0.88, 1.00, Curves.easeOut);
 
   /// Yig'ilgan logotip **login ekranidagi joyiga** uchadi: kichrayadi va
   /// yuqoriga suriladi. Tugashi bilan login pastdan ko'tariladi.
-  late final Animation<double> _handoff = CurvedAnimation(
+  late final CurvedAnimation _handoff = CurvedAnimation(
     parent: _exit,
     curve: Curves.easeInOutCubic,
   );
 
-  Animation<double> _seg(
+  CurvedAnimation _seg(
     double from,
     double to, [
     Curve curve = Curves.easeInOutCubic,
@@ -117,6 +117,16 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   void dispose() {
+    // Bosqich egriliklari ota-kontrollerlardan **oldin** tashlanadi: har biri
+    // konstruktorda `_main`/`_exit` ga status listener qo'shgan va uni faqat
+    // shu yerda yechadi.
+    _ring.dispose();
+    _ribbon.dispose();
+    _emblem.dispose();
+    _banner.dispose();
+    _arc.dispose();
+    _settle.dispose();
+    _handoff.dispose();
     _main.dispose();
     _exit.dispose();
     super.dispose();

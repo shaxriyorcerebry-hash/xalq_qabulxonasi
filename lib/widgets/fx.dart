@@ -35,7 +35,7 @@ class Enter3D extends StatefulWidget {
 class _Enter3DState extends State<Enter3D> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
       AnimationController(vsync: this, duration: widget.duration);
-  late final Animation<double> _t =
+  late final CurvedAnimation _t =
       CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
 
   @override
@@ -52,6 +52,10 @@ class _Enter3DState extends State<Enter3D> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    // Egri chiziq ota-kontrollerdan **oldin** tashlanadi — u o'z listener'ini
+    // aynan shunda yechadi (allaqachon `dispose` qilingan kontroller bilan
+    // ishlash `assert` ga uriladi).
+    _t.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -186,11 +190,12 @@ class _AnimatedGradientBoxState extends State<AnimatedGradientBox>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c =
       AnimationController(vsync: this, duration: widget.period)..repeat(reverse: true);
-  late final Animation<double> _t =
+  late final CurvedAnimation _t =
       CurvedAnimation(parent: _c, curve: Curves.easeInOut);
 
   @override
   void dispose() {
+    _t.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -449,8 +454,12 @@ class Depth3DPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    final enter = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-    final exit = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeInOut);
+    // `CurvedAnimation` emas, `drive` — birinchisi route animatsiyasiga
+    // listener qo'shadi va uni tashlab yuborish uchun `dispose()` joyi yo'q
+    // (bu builder har `Navigator.push` da, hatto qayta qurilishlarda ham
+    // chaqiriladi). `CurveTween` bilan natija bir xil, obuna esa qolmaydi.
+    final enter = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    final exit = secondaryAnimation.drive(CurveTween(curve: Curves.easeInOut));
 
     return AnimatedBuilder(
       animation: Listenable.merge([enter, exit]),

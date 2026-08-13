@@ -9,6 +9,8 @@ import '../../api/api_client.dart';
 import '../../api/auth_api.dart';
 import '../../api/geo_api.dart';
 import '../../core/app_state.dart';
+import '../../core/profile_store.dart';
+import '../../core/theme.dart';
 import '../../widgets/animations.dart';
 import '../../widgets/common.dart';
 import '../../widgets/picker_sheet.dart';
@@ -42,24 +44,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Hudud serverga saqlanmoqda (indikator + takroriy bosishni to'sish).
   bool _savingGeo = false;
 
+  final _store = ProfileStore.instance;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    // 1) Kesh darhol ekranga chiqadi — bo'sh spinner ko'rinmaydi.
+    _hydrateFromCache();
+    // 2) Serverdan **faqat sovuq startda bir marta**. Shu ishga tushirish
+    //    ichida profilga qayta kirilsa tarmoqqa chiqilmaydi; yangilash
+    //    fuqaroning o'z ixtiyorida (pastga tortish).
+    if (!_store.syncedThisRun) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+    }
   }
 
-  /// Profil + hududlar. Avval `GET /auth/me` — shunda fuqaro ilgari
-  /// tanlagan viloyat/tuman ekranda **tanlangan holda** ochiladi.
-  Future<void> _load() async {
+  /// Qurilmadagi keshdan tiklash (tarmoqsiz, sinxron).
+  void _hydrateFromCache() {
+    _profile = _store.profile;
+    final regions = _store.regions;
+    if (regions.isEmpty) return;
+    _regions = regions;
+    _region = _firstWhereOrNull(regions, (r) => r.id == _profile?.regionId) ??
+        (regions.length == 1 ? regions.first : null);
+    if (_region != null) {
+      _districts = _store.districts(_region!.id);
+      _district = _firstWhereOrNull(_districts, (d) => d.id == _profile?.districtId);
+    }
+    // Kesh bor — ro'yxat bosiladigan holatda ochiladi.
+    _loadingGeo = false;
+  }
+
+  /// Profil + hududlarni **serverdan** olib, keshni yangilaydi.
+  /// Avval `GET /auth/me` — shunda fuqaro ilgari tanlagan viloyat/tuman
+  /// ekranda **tanlangan holda** ochiladi.
+  Future<void> _sync() async {
     final app = context.read<AppState>();
     if (!app.isGuest) {
       try {
-        _profile = await AuthApi().me();
+        final fresh = await AuthApi().me();
+        if (fresh != null) {
+          _profile = fresh;
+          await _store.saveProfile(fresh);
+        }
       } catch (_) {
-        // Profil olinmasa ham hudud ro'yxati ko'rsatiladi.
+        // Profil olinmasa ham hudud ro'yxati ko'rsatiladi (kesh qoladi).
       }
     }
     await _loadRegions();
+    _store.syncedThisRun = true;
+  }
+
+  /// Pastga tortib yangilash — fuqaro so'raganda majburan serverdan.
+  Future<void> _refresh() async {
+    if (mounted) setState(() => _loadingGeo = true);
+    await _sync();
+    if (mounted) setState(() => _loadingGeo = false);
   }
 
   Future<void> _loadRegions() async {
@@ -74,8 +114,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _region = _firstWhereOrNull(list, (r) => r.id == savedRegion) ??
             (list.length == 1 ? list.first : null);
       });
+      await _store.saveRegions(list);
       if (_region != null) await _loadDistricts(_region!.id);
     } catch (_) {
+      // Tarmoq yo'q — keshdagi ro'yxat ekranda qoladi.
       if (mounted) setState(() => _loadingGeo = false);
     }
   }
@@ -89,8 +131,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _districts = list;
         _district = _firstWhereOrNull(list, (d) => d.id == savedDistrict);
       });
+      await _store.saveDistricts(regionId, list);
     } catch (_) {
-      if (mounted) setState(() => _districts = const []);
+      // Tarmoq yo'q — keshdagi tumanlar saqlanadi.
     }
   }
 
@@ -272,120 +315,279 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final t = app.t;
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(t.profileTitle)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-          children: [
-            // ── Avatar + ism ──
-            FadeSlideIn(
-              child: Center(
-                child: Column(
-                  children: [
-                    GestureDetector(
-                      onTap: () => _pickAvatar(app),
-                      child: Stack(
-                        children: [
-                          ProfileAvatar(path: app.avatarPath, size: 104, name: app.userName),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: scheme.surface, width: 2.5),
-                              ),
-                              child: const Icon(Icons.photo_camera_rounded, size: 15, color: Colors.white),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      app.userName ?? t.guestBtn,
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                    ),
-                    if (app.passport != null) ...[
-                      const SizedBox(height: 3),
-                      Text('${t.passportLabel}: ${app.passport}',
-                          style: TextStyle(fontSize: 12.5, color: scheme.onSurface.withValues(alpha: 0.6))),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 26),
+    // Manzil bo'limi qay darajada to'ldirilgani — bo'lim sarlavhasida.
+    final filled = (_region != null ? 1 : 0) + (_district != null ? 1 : 0);
 
-            // ── Yashash hududi ──
-            SectionLabel(t.stepAddress, icon: Icons.map_outlined),
-            const SizedBox(height: 10),
-            StepCard(
-              step: 1,
-              label: t.regionLabel,
-              value: _region?.label(app.lang),
-              hint: _loadingGeo ? t.loading : t.selectHint,
-              icon: Icons.map_outlined,
-              enabled: !_loadingGeo && _regions.isNotEmpty,
-              onTap: () => _pickRegion(app),
-            ),
-            const SizedBox(height: 12),
-            StepCard(
-              step: 2,
-              label: t.districtLabel,
-              value: _district?.label(app.lang),
-              hint: t.selectHint,
-              icon: Icons.location_city_outlined,
-              enabled: _districts.isNotEmpty && !_savingGeo,
-              onTap: () => _pickDistrict(app),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      body: Column(
+        children: [
+          // ── Brend ko'k sarlavha: avatar + ism + pasport + holat beji ──
+          PageHero(
+            title: t.profileTitle,
+            child: Row(
               children: [
-                if (_savingGeo) ...[
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                GestureDetector(
+                  onTap: () => _pickAvatar(app),
+                  child: Stack(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1.5),
+                        ),
+                        child: ProfileAvatar(
+                          path: app.avatarPath,
+                          size: 62,
+                          name: app.userName,
+                          onDark: true,
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.navyDeep.withValues(alpha: 0.25), width: 1),
+                          ),
+                          child: Icon(Icons.photo_camera_rounded, size: 13, color: scheme.primary),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                ],
+                ),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: Text(
-                    t.geoRoutingNote,
-                    style: TextStyle(fontSize: 11.5, height: 1.4, color: scheme.onSurface.withValues(alpha: 0.55)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        app.userName ?? t.citizen,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      // Pasport bo'lsa — raqami va «tasdiqlandi» beji.
+                      // (Kirish pasport seriyasi orqali, ya'ni u tekshirilgan.)
+                      if (app.passport != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          app.passport!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.2,
+                            letterSpacing: 0.8,
+                            color: Colors.white.withValues(alpha: 0.72),
+                          ),
+                        ),
+                        const SizedBox(height: 9),
+                        _VerifiedPill(label: t.passportVerified),
+                      ],
+                    ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 26),
-
-            // ── Xavfsizlik ──
-            SectionLabel(t.passwordLabel, icon: Icons.lock_outline),
-            const SizedBox(height: 10),
-            Card(
-              child: ListTile(
-                leading: Container(
-                  width: 42,
-                  height: 42,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.password_rounded, color: scheme.primary, size: 21),
+          ),
+          Expanded(
+            // Pastga tortish — ma'lumotlarni serverdan majburan yangilaydi.
+            child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+              // Ro'yxat kalta bo'lsa ham tortish ishlashi uchun.
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+              children: [
+                // ── Yashash hududi ──
+                SectionLabel(
+                  t.stepAddress,
+                  meta: '$filled / 2 ${t.filledSuffix}',
                 ),
-                title: Text(t.changePassword, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
-                subtitle: Text(t.passwordHintLocal, style: const TextStyle(fontSize: 11.5, height: 1.3)),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _changePassword(app),
+                StepCard(
+                  step: 1,
+                  label: t.regionLabel,
+                  value: _region?.label(app.lang),
+                  hint: _loadingGeo ? t.loading : t.selectHint,
+                  icon: Icons.map_outlined,
+                  enabled: !_loadingGeo && _regions.isNotEmpty,
+                  onTap: () => _pickRegion(app),
+                ),
+                const SizedBox(height: 12),
+                StepCard(
+                  step: 2,
+                  label: t.districtLabel,
+                  value: _district?.label(app.lang),
+                  hint: t.selectHint,
+                  icon: Icons.location_city_outlined,
+                  enabled: _districts.isNotEmpty && !_savingGeo,
+                  onTap: () => _pickDistrict(app),
+                ),
+                const SizedBox(height: 12),
+                InfoNote(
+                  t.geoRoutingNote,
+                  leading: _savingGeo
+                      ? const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 26),
+
+                // ── Xavfsizlik ──
+                SectionLabel(t.passwordLabel),
+                _ActionCard(
+                  icon: Icons.lock_outline_rounded,
+                  title: t.changePassword,
+                  subtitle: t.passwordHintLocal,
+                  onTap: () => _changePassword(app),
+                ),
+              ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «Shaxsi tasdiqlangan» beji — yashil nuqta + yozuv (hero ichida).
+class _VerifiedPill extends StatelessWidget {
+  const _VerifiedPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 5, 12, 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.success),
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Oddiy amal kartasi — yumshoq ikonka bloki, nom + izoh, chevron.
+/// `StepCard` bilan bir oilada (bir xil radius, soya, o'lchamlar).
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Pressable(
+      pressedScale: 0.97,
+      // Soya Material'dan tashqarida — `StepCard` bilan bir xil qoida.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.10),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
           ],
+        ),
+        child: Material(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, color: scheme.primary, size: 21),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.3,
+                            color: scheme.onSurface.withValues(alpha: 0.55),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 20,
+                    color: scheme.onSurface.withValues(alpha: 0.30),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

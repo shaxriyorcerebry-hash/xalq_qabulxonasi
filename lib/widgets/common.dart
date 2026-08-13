@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_state.dart';
@@ -107,54 +108,214 @@ class ScreenHeader extends StatelessWidget {
   }
 }
 
-/// Kichik bo'lim sarlavhasi.
+/// Kichik bo'lim sarlavhasi — **bosh harfli, kengaytirilgan, xira**.
+///
+/// Ilgari oq "pill" edi: kartalar ham oq bo'lgani uchun sarlavha ular bilan
+/// bir xil vaznda ko'rinardi. Endi u shunchaki ro'yxat ustidagi ingichka
+/// yozuv — kartalar yakka o'zi urg'uni oladi. O'ng chetda ixtiyoriy [meta]
+/// (masalan «1 / 2 to'ldirilgan»).
 class SectionLabel extends StatelessWidget {
   final String text;
   final IconData? icon;
-  const SectionLabel(this.text, {super.key, this.icon});
+  final String? meta;
+  const SectionLabel(this.text, {super.key, this.icon, this.meta});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    // Sarlavha fondan **ajralib** tursin — oq (surface) pill + yengil soya.
+    final scheme = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.25,
+      color: scheme.onSurface.withValues(alpha: 0.45),
+    );
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, top: 4),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-          decoration: BoxDecoration(
-            color: scheme.surface,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0E3A6B).withValues(alpha: isDark ? 0.28 : 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 14, color: scheme.onSurface.withValues(alpha: 0.42)),
+            const SizedBox(width: 7),
+          ],
+          Expanded(
+            child: Text(text.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          if (meta != null) Text(meta!, style: style.copyWith(letterSpacing: 0.4)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ro'yxat ostidagi tushuntirish qatori — ⓘ ikonka + xira matn.
+/// [leading] berilsa ikonka o'rniga qo'yiladi (masalan saqlash indikatori).
+class InfoNote extends StatelessWidget {
+  final String text;
+  final Widget? leading;
+  const InfoNote(this.text, {super.key, this.leading});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 16,
+            height: 16,
+            child: leading ??
+                Icon(Icons.info_outline_rounded, size: 15, color: scheme.onSurface.withValues(alpha: 0.42)),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 11.5, height: 1.45, color: scheme.onSurface.withValues(alpha: 0.55)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sahifa boshi — **brend ko'k blok**: orqaga tugmasi + sarlavha, ostida
+/// ixtiyoriy tavsif yoki maxsus kontent (profil avatari kabi).
+///
+/// AppBar o'rnini bosadi: sarlavha va hero bitta yaxlit ko'k maydon bo'lib
+/// ko'rinadi, pastki qirralari yumaloq — ostidagi yorug' varaqdan ajraladi.
+class PageHero extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+
+  /// Sarlavha ostidagi to'liq maxsus kontent (berilsa [subtitle] o'rnini oladi).
+  final Widget? child;
+
+  const PageHero({super.key, required this.title, this.subtitle, this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Ko'k blok ustida status bar belgilari oq bo'lishi kerak.
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
+        child: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AppGradients.actionFill),
+          child: Stack(
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 17, color: scheme.primary),
-                const SizedBox(width: 7),
-              ],
-              Text(
-                text,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.2,
-                  color: scheme.onSurface.withValues(alpha: 0.9),
+              const Positioned.fill(child: _HeroGlow()),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          const _HeroBack(),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 18,
+                                height: 1.2,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (child != null)
+                        Padding(padding: const EdgeInsets.only(top: 16), child: child!)
+                      else if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(52, 6, 0, 0),
+                          child: Text(
+                            subtitle!,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: Colors.white.withValues(alpha: 0.75),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Hero'dagi orqaga tugmasi — yumaloq kvadrat, yarim shaffof oq.
+class _HeroBack extends StatelessWidget {
+  const _HeroBack();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(13),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(13),
+        onTap: () => Navigator.of(context).maybePop(),
+        child: const SizedBox(
+          width: 40,
+          height: 40,
+          child: Icon(Icons.arrow_back_rounded, size: 20, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hero fonidagi vazmin doiralar — chuqurlik beradi, e'tibor tortmaydi.
+class _HeroGlow extends StatelessWidget {
+  const _HeroGlow();
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          Positioned(
+            top: -90,
+            right: -60,
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.055),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: -70,
+            left: -40,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.035),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

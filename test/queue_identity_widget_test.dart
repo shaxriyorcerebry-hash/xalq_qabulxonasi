@@ -68,15 +68,19 @@ void main() {
       findsNothing,
     );
 
-    final card = tester.widget<AnimatedContainer>(
-      find.descendant(
-        of: directionStep,
-        matching: find.byType(AnimatedContainer),
-      ),
+    // Karta yuzasi **to'liq shaffofsiz** — orqadagi naqsh undan o'tib
+    // ko'rinmasligi kerak.
+    final surface = tester.widget<Material>(
+      find.descendant(of: directionStep, matching: find.byType(Material)).first,
     );
-    final decoration = card.decoration! as BoxDecoration;
-    expect(decoration.color!.a, 1);
-    expect(decoration.boxShadow, hasLength(1));
+    expect(surface.color!.a, 1);
+
+    // Soya bitta va `Material`dan **tashqarida** — ichkarida berilsa
+    // `clipBehavior` uni karta ichiga qirqib, oq fonni kulrang qilardi.
+    final shadowLayer = tester.widget<DecoratedBox>(
+      find.descendant(of: directionStep, matching: find.byType(DecoratedBox)).first,
+    );
+    expect((shadowLayer.decoration as BoxDecoration).boxShadow, hasLength(1));
   });
 }
 

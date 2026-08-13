@@ -55,53 +55,18 @@ class DashboardScreen extends StatelessWidget {
                 ),
                 child: Stack(
                   children: [
-                    // Ikkita vazmin shisha doira — chuqurlik beradi, e'tibor
-                    // tortmaydi (rasmiy ko'rinish).
-                    const Positioned(
-                      top: -34,
-                      right: -26,
-                      child: GlassCircle(size: 130),
-                    ),
+                    // Pastki chapda bitta vazmin shisha doira — chuqurlik
+                    // beradi, e'tibor tortmaydi.
+                    // ⚠️ O'ng yuqoridagi katta doira va «Fuqaro» beji olib
+                    // tashlandi: ular avatar bilan ustma-ust tushib, burchakni
+                    // band qilardi.
                     const Positioned(
                       bottom: -46,
                       left: -20,
                       child: GlassCircle(size: 110, opacity: 0.06),
                     ),
-                    // «Fuqaro» — kartaning **tepasiga yopishgan** tab, o'ng
-                    // burchakda («Jonli» kabi). Tashkilot nomi header'ga ko'chdi.
-                    Positioned(
-                      top: 0,
-                      right: 22,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(11, 6, 11, 7),
-                        decoration: const BoxDecoration(
-                          color: Color(0x30FFFFFF),
-                          borderRadius: BorderRadius.only(
-                            bottomLeft: Radius.circular(14),
-                            bottomRight: Radius.circular(14),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.verified_user_outlined, size: 12, color: Colors.white.withValues(alpha: 0.9)),
-                            const SizedBox(width: 5),
-                            Text(
-                              t.citizen,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                     Padding(
-                      // Tepada faqat «Fuqaro» tab uchun ozgina joy — matnlar
-                      // markazda turadi (pastga tushib ketmaydi).
-                      padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [

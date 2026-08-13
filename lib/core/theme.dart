@@ -53,6 +53,20 @@ class AppGradients {
   /// Uning sekin "nafas" juftligi (AnimatedGradientBox B holati).
   static const List<Color> brandAlt = [AppColors.navyDeep, Color(0xFF2A6BC9)];
 
+  /// **Amal tugmalari** (`FilledButton`) va drawer foni — bir xil gradient.
+  /// Ilgari tugmalar tekis `navy` bilan to'ldirilardi: ekrandagi boshqa
+  /// brend yuzalari (banner, drawer, kartalar) gradientli bo'lgani uchun
+  /// bu tekis blok ular bilan "tushmasdi".
+  static const List<Color> action = [AppColors.navyDeep, AppColors.blue];
+
+  /// Shu gradientning tayyor `LinearGradient` ko'rinishi — to'ldirilgan
+  /// bloklar (tugma, chek belgisi, avatar beji) uchun.
+  static const LinearGradient actionFill = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: action,
+  );
+
   /// Splash foni — login bilan uzluksiz ko'rinishi uchun.
   static const List<Color> splash = [
     AppColors.navy,
@@ -183,13 +197,43 @@ class AppTheme {
           borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
       ),
+      // Tugma **gradient** bilan to'ldiriladi (banner/drawer bilan bir xil
+      // mato). `backgroundBuilder` — tugmaning o'z fonini almashtiradi,
+      // shuning uchun `backgroundColor` shaffof qoladi. Bosilish va o'chiq
+      // holatlar gradientning o'zida ko'rsatiladi (splash ustidan chizilmaydi).
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: scheme.primary,
-          foregroundColor: isDark ? const Color(0xFF0B1017) : Colors.white,
+          backgroundColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white.withValues(alpha: 0.75),
+          shadowColor: Colors.transparent,
           minimumSize: const Size.fromHeight(54),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ).copyWith(
+          backgroundBuilder: (context, states, child) {
+            final disabled = states.contains(WidgetState.disabled);
+            final pressed = states.contains(WidgetState.pressed);
+            final colors = AppGradients.action
+                .map((c) => disabled
+                    ? Color.lerp(c, isDark ? AppColors.darkElevated : const Color(0xFF9AA6B8), 0.62)!
+                    : pressed
+                        ? darkenColor(c, 0.06)
+                        : c)
+                .toList();
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
+                ),
+              ),
+              child: child,
+            );
+          },
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(

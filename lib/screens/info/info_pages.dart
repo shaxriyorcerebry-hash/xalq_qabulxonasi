@@ -51,14 +51,18 @@ class InfoPageScreen extends StatelessWidget {
     };
 
     return Scaffold(
-      appBar: AppBar(title: Text(titles[page]!)),
-      body: SafeArea(
-        child: switch (page) {
-          InfoPage.qabul => _QabulBody(lang: lang, t: t),
-          InfoPage.jadval => _JadvalHub(t: t),
-          InfoPage.faq => _FaqBody(lang: lang),
-          InfoPage.contact => _ContactBody(t: t),
-        },
+      body: Column(
+        children: [
+          PageHero(title: titles[page]!),
+          Expanded(
+            child: switch (page) {
+              InfoPage.qabul => _QabulBody(lang: lang, t: t),
+              InfoPage.jadval => _JadvalHub(t: t),
+              InfoPage.faq => _FaqBody(lang: lang),
+              InfoPage.contact => _ContactBody(t: t),
+            },
+          ),
+        ],
       ),
     );
   }
@@ -473,30 +477,17 @@ class ShaxsiyQabulScreen extends StatelessWidget {
                 ))
             .toList()
         : InfoData.shaxsiyQabul;
-    final intro = remote?.intro[lang];
-    final note = remote?.note[lang];
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.jadvalPersonal)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      body: Column(
+        children: [
+          PageHero(title: t.jadvalPersonal),
+          Expanded(
+            child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
           children: [
-            // Kirish matni
-            FadeSlideIn(
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: _personalAccent.first.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  (intro == null || intro.isEmpty) ? t.shaxsiyIntro : intro,
-                  style: const TextStyle(fontSize: 13, height: 1.45),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
+            // ⚠️ Kirish matni va pastdagi eslatma bloki olib tashlandi —
+            // rahbarlar jadvalining o'zi yetarli.
             ...officials.indexed.map((e) {
               final (i, o) = e;
               return _staggered(
@@ -566,32 +557,10 @@ class ShaxsiyQabulScreen extends StatelessWidget {
                 ),
               );
             }),
-            const SizedBox(height: 6),
-            FadeSlideIn(
-              delay: const Duration(milliseconds: 420),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, size: 19, color: scheme.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        (note == null || note.isEmpty) ? t.shaxsiyNote : note,
-                        style: const TextStyle(fontSize: 12.5, height: 1.45),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -651,10 +620,12 @@ class SayyorQabulScreen extends StatelessWidget {
         : InfoData.sayyorQabul;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.jadvalMobile)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      body: Column(
+        children: [
+          PageHero(title: t.jadvalMobile),
+          Expanded(
+            child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
           children: [
             // «Tashkilotni tanlang» yorlig'i olib tashlandi — ro'yxat o'zi aniq.
             ...orgs.indexed.map((e) {
@@ -671,8 +642,10 @@ class SayyorQabulScreen extends StatelessWidget {
                 ),
               );
             }),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

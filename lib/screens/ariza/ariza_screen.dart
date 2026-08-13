@@ -215,14 +215,13 @@ class _ArizaScreenState extends State<ArizaScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.arizaTitle)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      body: Column(
+        children: [
+          PageHero(title: t.arizaTitle, subtitle: t.arizaSubtitle),
+          Expanded(
+            child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
           children: [
-            ScreenHeader(title: t.arizaTitle, subtitle: t.arizaSubtitle, icon: Icons.edit_note),
-            const SizedBox(height: 20),
-
             // Fuqaro na manzil, na yo'nalish tanlaydi — murojaat **hokim
             // qabuliga** ketadi va hududni backend profildan oladi. Shuning
             // uchun tanlov kartalari o'rniga bitta tushuntiruvchi eslatma.
@@ -259,8 +258,10 @@ class _ArizaScreenState extends State<ArizaScreen> {
                   : const Icon(Icons.send_rounded, size: 20),
               label: Text(t.submitBtn),
             )),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

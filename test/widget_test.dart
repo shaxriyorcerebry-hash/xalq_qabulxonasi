@@ -74,8 +74,10 @@ void main() {
     // Chek berish tabi endi yo'q.
     expect(find.text('Navbat olish'), findsNothing);
     expect(find.byKey(const ValueKey('main-tabs-pattern')), findsOneWidget);
+    // ⚡ Shaffoflik `Opacity` widget'i orqali emas, `Image.opacity` orqali
+    // beriladi: birinchisi har kadrda offscreen qatlam (saveLayer) ochardi.
     expect(
-      tester.widget<Opacity>(find.byKey(const ValueKey('main-tabs-pattern-opacity'))).opacity,
+      tester.widget<Image>(find.byKey(const ValueKey('main-tabs-pattern'))).opacity?.value,
       0.1,
     );
     // Dashboard'dagi amallar sarlavhasiz, bevosita kartalar bilan boshlanadi.

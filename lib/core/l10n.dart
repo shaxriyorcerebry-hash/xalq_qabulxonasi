@@ -250,6 +250,37 @@ class Tr {
         'Do you want to log out?',
       ]);
 
+  // Drawer bo'lim sarlavhalari (bosh harflar bilan chiziladi) va
+  // bandlarning qisqa izohlari.
+  String get drawerSecMenu => _p(const ["Bo'limlar", 'Разделы', 'Sections']);
+  String get drawerSecSettings => _p(const ['Sozlamalar', 'Настройки', 'Settings']);
+  String get drawerSecAccount => _p(const ['Hisob', 'Аккаунт', 'Account']);
+  String get drawerProfileHint => _p(const [
+        "Shaxsiy ma'lumotlar va yashash manzili",
+        'Личные данные и адрес проживания',
+        'Personal data and address',
+      ]);
+  String get drawerFaqHint => _p(const [
+        "Eng ko'p so'raladigan savollarga javob",
+        'Ответы на частые вопросы',
+        'Answers to common questions',
+      ]);
+  String get drawerContactHint => _p(const [
+        'Manzil, telefon va ish vaqti',
+        'Адрес, телефон и часы работы',
+        'Address, phone and working hours',
+      ]);
+  String get drawerThemeHint => _p(const [
+        "Ko'zga qulay to'q ko'rinish",
+        'Тёмное оформление',
+        'Easier on the eyes',
+      ]);
+  String get drawerLogoutHint => _p(const [
+        'Hisobdan chiqib, login oynasiga qaytish',
+        'Выйти и вернуться к входу',
+        'Sign out and return to login',
+      ]);
+
   // ── Info home ───────────────────────────────────────────────────
   String get infoTitle => _p(const ["Kerakli bo'limni tanlang", 'Выберите нужный раздел', 'Choose a section']);
   String get infoSubtitle => _p(const [
@@ -352,10 +383,12 @@ class Tr {
   String get aiSuggestions => _p(const ['Tayyor savollar', 'Готовые вопросы', 'Suggested questions']);
   String get aiTapToSpeak => _p(const ['Gapirish uchun sharni bosing', 'Нажмите на сферу, чтобы говорить', 'Tap the orb to speak']);
   String get aiTapToStop => _p(const ['Tugatish uchun bosing', 'Нажмите, чтобы завершить', 'Tap to stop']);
+  // ⚠️ Oqim sof ovozli — matn kiritish yo'q, shuning uchun «yozing» taklifi
+  // ham olib tashlandi.
   String get aiOrbIntro => _p(const [
-        'Savolingizni ovoz bilan bering yoki pastdan yozing — murojaat, ariza, navbat va davlat xizmatlari bo\'yicha yordam beraman',
-        'Задайте вопрос голосом или напишите ниже — помогу по обращениям, заявлениям, очереди и госуслугам',
-        'Ask by voice or type below — I help with appeals, applications, queue and public services',
+        'Savolingizni ovoz bilan bering — murojaat, ariza, navbat va davlat xizmatlari bo\'yicha yordam beraman',
+        'Задайте вопрос голосом — помогу по обращениям, заявлениям, очереди и госуслугам',
+        'Ask by voice — I help with appeals, applications, queue and public services',
       ]);
   String get aiOffline => _p(const [
         "Kechirasiz, bu savolga aniq javobim yo'q. Iltimos, boshqacha so'rang yoki ishonch telefoni 1000 ga qo'ng'iroq qiling.",
@@ -826,6 +859,13 @@ class Tr {
   String get districtLabel => _p(const ['Tuman / shahar', 'Район / город', 'District / city']);
   String get mahallaLabel => _p(const ['Mahalla (MFY)', 'Махалля (СГ)', 'Neighborhood']);
   String get selectHint => _p(const ['Tanlang', 'Выберите', 'Select']);
+
+  /// `StepCard` da hali tanlanmagan qiymat o'rnida turadi (o'ng chetdagi
+  /// «Tanlang» beji esa `selectHint` dan olinadi).
+  String get notSelected => _p(const ['Tanlanmagan', 'Не выбрано', 'Not selected']);
+
+  /// Bo'lim sarlavhasidagi «1 / 2 **to'ldirilgan**» hisobi.
+  String get filledSuffix => _p(const ["to'ldirilgan", 'заполнено', 'filled']);
   String get subjectLabel => _p(const ['Mavzu', 'Тема', 'Subject']);
   String get subjectHint => _p(const ['Qisqa sarlavha', 'Краткий заголовок', 'Short title']);
   String get detailsLabel => _p(const ['Murojaat matni', 'Текст обращения', 'Appeal text']);

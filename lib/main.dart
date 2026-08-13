@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/content_store.dart';
 import 'core/directory_store.dart';
+import 'core/profile_store.dart';
 import 'core/session_store.dart';
 import 'core/submission_store.dart';
 import 'core/theme.dart';
@@ -13,6 +15,22 @@ import 'splash/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // ── Ekranni to'liq egallash (edge-to-edge) ──
+  // Ayrim qurilmalarda tizimning o'z navigatsiya paneli (3 tugma yoki
+  // "pill") ilova ostida qora tasma bo'lib turardi. `edgeToEdge` da u
+  // **shaffof** bo'lib, ilova foni ostidan ko'rinadi — ekran to'liq
+  // ishlatiladi va suzuvchi bottom bar tizim paneli bilan urishmaydi
+  // (ekranlar `SafeArea` bilan himoyalangan).
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    // Android tizim panel ostiga o'zi "scrim" qo'shmasin.
+    systemNavigationBarContrastEnforced: false,
+  ));
+
   // Saqlangan sessiya/sozlamalarni splashdan oldin o'qiymiz — shunda ilova
   // to'g'ridan-to'g'ri kerakli ekrandan ochiladi (login "sakramaydi").
   await SessionStore.init();
@@ -25,6 +43,9 @@ Future<void> main() async {
   // Ma'lumot bo'limlari keshi — splash ko'rinib turganda diskdan o'qiladi va
   // fonda serverdan yangilanadi (tarmoq kutilmaydi).
   await ContentStore.instance.init();
+  // Profil va hududlar keshi — profil ekrani har ochilganda emas, faqat
+  // sovuq startda (yoki fuqaro pastga tortganda) serverdan yangilanadi.
+  await ProfileStore.instance.init();
 
   runApp(
     MultiProvider(
@@ -49,6 +70,17 @@ class XalqQabulxonasiApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: app.themeMode,
+      // Tizim shrifti juda katta qilib qo'yilgan qurilmalarda kartalar
+      // «to'lib ketmasin» — masshtab oqilona oraliqda ushlanadi.
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(
+            textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.25),
+          ),
+          child: child!,
+        );
+      },
       home: const _Root(),
     );
   }

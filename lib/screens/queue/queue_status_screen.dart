@@ -35,10 +35,14 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
-    // Polling faqat tab ochiq bo'lganda — boshqa tab'da bekorga tarmoq/batareya
-    // sarflamaydi (FadeIndexedStack barcha tab'ni tirik saqlaydi).
-    if (widget.active) _startPolling();
+    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+    // Polling **va** puls animatsiyasi faqat tab ochiq bo'lganda — boshqa
+    // tab'da bekorga tarmoq/batareya/kadr sarflanmaydi (barcha tab'lar
+    // `_KeepAlive` ichida tirik qoladi).
+    if (widget.active) {
+      _pulse.repeat(reverse: true);
+      _startPolling();
+    }
   }
 
   @override
@@ -72,9 +76,11 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
       // Tab ochilganda — darhol yangilab, polling'ni yoqamiz; yopilganda
       // to'xtatamiz (tarmoq/batareya tejamkorligi).
       if (widget.active) {
+        if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
         _refresh();
         _startPolling();
       } else {
+        _pulse.stop();
         _timer?.cancel();
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -94,7 +100,9 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     // Batareya optimizatsiyasi: ilova fonda bo'lsa polling to'xtaydi.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       _timer?.cancel();
+      _pulse.stop();
     } else if (state == AppLifecycleState.resumed && widget.active) {
+      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
       _startPolling();
     }
   }
@@ -151,7 +159,9 @@ class _QueueStatusScreenState extends State<QueueStatusScreen> with SingleTicker
     final ticket = app.myTicket;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      // Suzuvchi bottom bar ostida oxirgi navbat qatori qolib ketmasin —
+      // ilgari ro'yxat bar bilan «yopishib» ko'rinardi.
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 104 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         // Kreativ gradient hero-header — brend ko'k oilasi, shisha doiralar va
         // "jonli" puls halqasi (ekran monitoring xarakterini ta'kidlaydi).
@@ -305,7 +315,16 @@ class _TicketCard extends StatelessWidget {
           // RepaintBoundary — puls faqat raqamni qayta chizadi, butun kartani emas.
           RepaintBoundary(
             child: ScaleTransition(
-              scale: Tween(begin: 1.0, end: calling ? 1.06 : 1.02).animate(CurvedAnimation(parent: pulse, curve: Curves.easeInOut)),
+              // ⚠️ Bu yerda `CurvedAnimation` **yaratilmaydi**: uning konstruktori
+              // ota-animatsiyaga status listener qo'shadi va uni faqat `dispose()`
+              // olib tashlaydi. Karta esa har 6 soniyalik pollingda qayta
+              // quriladi, `_pulse` esa butun sessiya davomida yashaydi — listener'lar
+              // cheksiz to'planardi. `drive` + `CurveTween` hech narsaga obuna
+              // bo'lmaydi, natija esa aynan bir xil.
+              scale: pulse.drive(
+                Tween(begin: 1.0, end: calling ? 1.06 : 1.02)
+                    .chain(CurveTween(curve: Curves.easeInOut)),
+              ),
               child: Text(ticket.number, style: TextStyle(fontSize: 54, fontWeight: FontWeight.w900, letterSpacing: 2, color: scheme.primary)),
             ),
           ),

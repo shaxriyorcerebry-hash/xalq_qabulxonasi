@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../api/auth_api.dart';
 import 'l10n.dart';
+import 'profile_store.dart';
 import 'session_store.dart';
 import '../models/models.dart';
 
@@ -129,6 +130,9 @@ class AppState extends ChangeNotifier {
     // kirishi mumkin.
     SessionStore.saveAvatar(null);
     SessionStore.clearPassword();
+    // Profil/hudud keshi ham — boshqa fuqaro kirganda eski ma'lumot
+    // ekranda qolib ketmasin.
+    ProfileStore.instance.clear();
     notifyListeners();
   }
 

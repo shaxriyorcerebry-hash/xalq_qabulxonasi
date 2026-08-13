@@ -51,7 +51,8 @@ class Custom3DDrawer extends StatefulWidget {
     super.key,
     required this.menu,
     required this.child,
-    this.duration = const Duration(milliseconds: 240),
+    // Tez, lekin sakramaydigan ochilish. 240 ms «og'ir» sezilardi.
+    this.duration = const Duration(milliseconds: 170),
   });
 
   /// Ichkaridagi istalgan widget drawer'ni boshqarishi uchun:
@@ -100,6 +101,8 @@ class Custom3DDrawerState extends State<Custom3DDrawer> with SingleTickerProvide
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
+    // Yopilish ochilishdan bir oz tezroq — orqaga qaytish «kutdirmaydi».
+    reverseDuration: widget.duration - const Duration(milliseconds: 25),
   );
 
   /// Tashqarida ishlatish uchun (masalan `AnimatedIcon`).
@@ -117,8 +120,10 @@ class Custom3DDrawerState extends State<Custom3DDrawer> with SingleTickerProvide
   }
 
   // ── Boshqaruv ─────────────────────────────────────────────────────
-  void open() => _controller.forward();
-  void close() => _controller.reverse();
+  // `easeOutCubic` — boshida tez, oxirida yumshoq to'xtaydi: qisqa
+  // davomiylikda ham «shoshilgan» emas, «chaqqon» bo'lib ko'rinadi.
+  void open() => _controller.animateTo(1, curve: Curves.easeOutCubic);
+  void close() => _controller.animateBack(0, curve: Curves.easeOutCubic);
   void toggle() => isOpen ? close() : open();
 
   // ── Sudrash (drag) ────────────────────────────────────────────────

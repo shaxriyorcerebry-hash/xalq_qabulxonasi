@@ -23,6 +23,14 @@ class GeoPlace {
     );
   }
 
+  /// Qurilmadagi kesh uchun (`ProfileStore`) — `fromJson` bilan teskari.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name_uz': name[Lang.uz],
+        'name_ru': name[Lang.ru],
+        'name_en': name[Lang.en],
+      };
+
   @override
   bool operator ==(Object other) => other is GeoPlace && other.id == id;
 

@@ -7,6 +7,7 @@ import '../../core/app_state.dart';
 import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
+import '../../widgets/common.dart';
 import '../../widgets/deadline_countdown.dart';
 import '../../widgets/fx.dart';
 import '../../widgets/status_meta.dart';
@@ -103,8 +104,8 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
     final list = ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
-        _MurojaatHeader(t: t),
-        const SizedBox(height: 16),
+        // ⚠️ Sarlavha kartasi olib tashlandi — nom va tavsif endi `PageHero`
+        // ichida (ekranda ikki marta takrorlanmasin).
         _FilterBar(
           filter: _filter,
           t: t,
@@ -153,8 +154,12 @@ class _MurojaatListScreenState extends State<MurojaatListScreen> {
     final refreshable = RefreshIndicator(onRefresh: _load, child: list);
     if (!widget.asPage) return refreshable;
     return Scaffold(
-      appBar: AppBar(title: Text(t.murojaatTitle)),
-      body: SafeArea(child: refreshable),
+      body: Column(
+        children: [
+          PageHero(title: t.murojaatTitle, subtitle: t.murojaatSubtitle),
+          Expanded(child: refreshable),
+        ],
+      ),
     );
   }
 
@@ -407,70 +412,6 @@ class _Chip extends StatelessWidget {
           const SizedBox(width: 5),
           Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
         ],
-      ),
-    );
-  }
-}
-
-/// «Murojaatlarim» kreativ hero-header — brend gradient, shisha doiralar,
-/// oq shisha ikonka (Navbat holati header'i uslubida).
-class _MurojaatHeader extends StatelessWidget {
-  final Tr t;
-  const _MurojaatHeader({required this.t});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: AppGradients.brand,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(color: AppColors.navy.withValues(alpha: 0.28), blurRadius: 20, offset: const Offset(0, 10)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
-          children: [
-            const Positioned(top: -28, right: -22, child: GlassCircle(size: 118)),
-            const Positioned(bottom: -36, left: -26, child: GlassCircle(size: 98, opacity: 0.06)),
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    child: const Icon(Icons.folder_copy_rounded, color: Colors.white, size: 25),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(t.murojaatTitle,
-                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white, height: 1.1, letterSpacing: 0.1)),
-                        const SizedBox(height: 4),
-                        Text(t.murojaatSubtitle,
-                            style: TextStyle(fontSize: 12.5, height: 1.3, color: Colors.white.withValues(alpha: 0.85))),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

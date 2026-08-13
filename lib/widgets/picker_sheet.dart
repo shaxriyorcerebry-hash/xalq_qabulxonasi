@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../core/app_state.dart';
+import '../core/theme.dart';
 import 'animations.dart';
 
 /// Modal tanlov oynasidagi bitta band.
@@ -244,134 +247,153 @@ class StepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final t = context.watch<AppState>().t;
     final done = value != null;
+
+    // Chap chetdagi rangli tasma qadam holatini bildiradi:
+    // to'ldirilgan — brend ko'k, kutilayotgan — sariq (ogohlantirish).
+    final accent = done ? AppColors.blue : AppColors.warning;
 
     return Pressable(
       pressedScale: enabled ? 0.97 : 1,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+      // ⚠️ Soya **Material'dan tashqarida** — ichkarida berilsa `clipBehavior`
+      // uni karta ichiga qirqib, oq fonni kulrang qilib yuboradi.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          onTap: enabled ? onTap : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.all(17),
-            decoration: BoxDecoration(
-              // To'liq oq karta (tanlangan/tanlanmagan bir xil) — chek belgisi
-              // tanlangan holatni ko'rsatadi; fon endi kulrang bo'lib qolmaydi.
-              color: scheme.surface,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0E3A6B).withValues(alpha: 0.12),
-                  blurRadius: 16,
-                  offset: const Offset(0, 5),
-                ),
-              ],
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.navy.withValues(alpha: 0.10),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
             ),
-            child: Row(
-              children: [
-                // Qadam raqami → bajarilgach belgiga aylanadi.
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  switchInCurve: Curves.easeOutBack,
-                  transitionBuilder: (child, anim) =>
-                      ScaleTransition(scale: anim, child: child),
-                  child: Container(
-                    key: ValueKey(done),
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
+          ],
+        ),
+        child: Material(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  // Qadam holatining rangli tasmasi (raqamli kvadrat o'rniga).
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 5,
                     decoration: BoxDecoration(
-                      color: done
-                          ? scheme.primary
-                          : scheme.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(13),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: done
+                            ? AppGradients.action
+                            : [accent, accent.withValues(alpha: 0.55)],
+                      ),
                     ),
-                    child: done
-                        ? const Icon(
-                            Icons.check_rounded,
-                            color: Colors.white,
-                            size: 22,
-                          )
-                        : Text(
-                            '$step',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: scheme.primary,
-                            ),
-                          ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      child: Row(
                         children: [
-                          Icon(
-                            icon,
-                            size: 13,
-                            color: scheme.primary.withValues(alpha: 0.72),
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            label,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: scheme.onSurface.withValues(alpha: 0.72),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(icon, size: 13, color: scheme.onSurface.withValues(alpha: 0.50)),
+                                    const SizedBox(width: 5),
+                                    Flexible(
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: scheme.onSurface.withValues(alpha: 0.55),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  value ?? t.notSelected,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 15.5,
+                                    height: 1.25,
+                                    fontWeight: FontWeight.w700,
+                                    color: done
+                                        ? scheme.onSurface
+                                        : scheme.onSurface.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                          const SizedBox(width: 10),
+                          if (badge != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                badge!,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          // Holat: to'ldirilgan — yashil chek; kutilayotgan —
+                          // sariq «Tanlang» beji (chevron o'rniga).
+                          if (done)
+                            Container(
+                              width: 26,
+                              height: 26,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppColors.success.withValues(alpha: 0.14),
+                              ),
+                              child: const Icon(Icons.check_rounded, size: 16, color: AppColors.success),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: enabled ? 0.16 : 0.08),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Text(
+                                hint,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: accent.withValues(alpha: enabled ? 1 : 0.55),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(width: 14),
                         ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        value ?? hint,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.25,
-                          fontWeight: done ? FontWeight.w700 : FontWeight.w500,
-                          color: done
-                              ? scheme.onSurface
-                              : scheme.onSurface.withValues(alpha: 0.72),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (badge != null) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      badge!,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.primary,
                       ),
                     ),
                   ),
                 ],
-                const SizedBox(width: 4),
-                Icon(
-                  Icons.chevron_right,
-                  color: scheme.onSurface.withValues(
-                    alpha: enabled ? 0.52 : 0.30,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -379,3 +401,4 @@ class StepCard extends StatelessWidget {
     );
   }
 }
+

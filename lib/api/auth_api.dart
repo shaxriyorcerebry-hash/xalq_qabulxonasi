@@ -78,6 +78,21 @@ class CitizenProfile {
       hasPassword: asBool(m['has_password']),
     );
   }
+
+  /// Qurilmadagi kesh uchun (`ProfileStore`) — `fromJson` bilan aynan
+  /// teskari: shu maydonlardan qaytadan o'qiladi.
+  Map<String, dynamic> toJson() => {
+        'full_name': fullName,
+        'passport_series_masked': passportMasked,
+        'phone': phone,
+        'phone_verified': phoneVerified,
+        'address': address,
+        'email': email,
+        'region_id': regionId,
+        'district_id': districtId,
+        'preferred_language': preferredLanguage,
+        'has_password': hasPassword,
+      };
 }
 
 /// Passport seriya oldindan tekshiruv javobi (`POST /auth/passport/validate`).

@@ -91,13 +91,13 @@ class _StatusCheckScreenState extends State<StatusCheckScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.statusCheckTitle)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      body: Column(
+        children: [
+          PageHero(title: t.statusCheckTitle, subtitle: t.statusCheckSubtitle),
+          Expanded(
+            child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
           children: [
-            ScreenHeader(title: t.statusCheckTitle, subtitle: t.statusCheckSubtitle, icon: Icons.travel_explore_outlined),
-            const SizedBox(height: 20),
             TextField(
               controller: _ctrl,
               textCapitalization: TextCapitalization.characters,
@@ -125,8 +125,10 @@ class _StatusCheckScreenState extends State<StatusCheckScreen> {
             if (_searched && _result == null && _loadError == null)
               _notFound(scheme, t.statusCheckNotFound),
             if (_result != null) _resultCard(context, _result!, t, app.lang),
-          ],
-        ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

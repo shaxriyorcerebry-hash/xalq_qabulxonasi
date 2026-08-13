@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -73,7 +71,8 @@ class _DrawerMenuState extends State<DrawerMenu> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppColors.navyDeep, AppColors.blue],
+          // Amal tugmalari bilan bitta manbadan (`AppGradients.action`).
+          colors: AppGradients.action,
         ),
       ),
       child: Stack(
@@ -455,8 +454,13 @@ class _ControlRow extends StatelessWidget {
   }
 }
 
-/// Karta **orqasidagi** fonni xiralashtiradi (frosted glass) — kartaning
-/// ichidagi kontent o'tkir qoladi, faqat orqadagi gradient/naqsh bulanadi.
+/// Kartani yumaloq qirralarга qirqadi.
+///
+/// ⚠️ Ilgari bu yerda `BackdropFilter` (frosted glass) bor edi — drawer'da
+/// uchta karta, ya'ni har kadrda **uchta offscreen blur**. Ochilish
+/// animatsiyasi sezilarli sekinlashardi. Orqada esa faqat silliq gradient
+/// turadi: uni xiralashtirishning ko'zga ko'rinadigan foydasi yo'q edi,
+/// shuning uchun blur olib tashlandi (ranglar va chegaralar o'zgarmagan).
 class _Frost extends StatelessWidget {
   final double radius;
   final Widget child;
@@ -466,10 +470,7 @@ class _Frost extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: child,
-      ),
+      child: child,
     );
   }
 }
